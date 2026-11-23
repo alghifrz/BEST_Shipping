@@ -101,8 +101,15 @@ export function AppChrome({ me, onLogout, children, withCtaDock = false }: Props
     function onPointer(e: PointerEvent) {
       if (!islandRef.current?.contains(e.target as Node)) setIslandOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setIslandOpen(false);
+    }
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [islandOpen]);
 
   function isActive(to: string, end?: boolean) {
@@ -142,6 +149,7 @@ export function AppChrome({ me, onLogout, children, withCtaDock = false }: Props
             className="dynamic-island__hit"
             aria-expanded={islandOpen}
             aria-controls="kkm-island-panel"
+            aria-label="Menu akun BEST"
             onClick={() => setIslandOpen((v) => !v)}
           >
             <span className="dynamic-island__mark" aria-hidden="true">

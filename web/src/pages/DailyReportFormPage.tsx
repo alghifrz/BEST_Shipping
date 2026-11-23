@@ -134,7 +134,7 @@ export function DailyReportFormPage() {
             : { code: c.code, value: "baik", remarks: "" };
         }),
       );
-      setDraftHint("Draft lokal dipulihkan — aman jika sinyal sempat putus.");
+      setDraftHint("Draft lokal dipulihkan. Aman jika sinyal sempat putus.");
     } else {
       setItems(emptyItems(checklist.data.items));
       setDraftHint(null);
@@ -287,7 +287,7 @@ export function DailyReportFormPage() {
         <h1 className="t-title-1">Laporan cek harian</h1>
         <p className="t-subhead t-secondary">
           {existingToday
-            ? "Sudah ada laporan untuk tanggal ini — kirim ulang akan memperbarui."
+            ? "Sudah ada laporan untuk tanggal ini. Kirim ulang akan memperbarui."
             : "Sesuai form cek harian PM: 10 bagian, status mesin, dan running hours."}
         </p>
       </header>
@@ -495,9 +495,9 @@ export function DailyReportFormPage() {
           <p className="t-caption t-muted">Running hours (opsional)</p>
           {previousRH.data?.previous ? (
             <p className="t-footnote t-secondary">
-              Acuan {previousRH.data.previous.report_date}: ME/P {previousRH.data.previous.rh_me_p ?? "—"} · ME/S{" "}
-              {previousRH.data.previous.rh_me_s ?? "—"} · AE/P {previousRH.data.previous.rh_ae_1 ?? "—"} · AE/S{" "}
-              {previousRH.data.previous.rh_ae_2 ?? "—"}
+              Acuan {previousRH.data.previous.report_date}: ME/P {previousRH.data.previous.rh_me_p ?? "-"} · ME/S{" "}
+              {previousRH.data.previous.rh_me_s ?? "-"} · AE/P {previousRH.data.previous.rh_ae_1 ?? "-"} · AE/S{" "}
+              {previousRH.data.previous.rh_ae_2 ?? "-"}
             </p>
           ) : (
             <p className="t-footnote t-secondary">Belum ada RH sebelumnya untuk kapal ini.</p>

@@ -148,26 +148,6 @@ export function AdminShell({ me, onLogout, children }: Props) {
       </header>
 
       <div className="admin-body">
-        <aside className="admin-dock" aria-label="Pintasan">
-          {nav.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.to, "end" in item ? item.end : false);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="admin-dock__item"
-                aria-current={active ? "page" : undefined}
-              >
-                <span className="admin-dock__icon" aria-hidden="true">
-                  <Icon />
-                </span>
-                <span className="admin-dock__label">{item.label}</span>
-              </Link>
-            );
-          })}
-        </aside>
-
         <main className="admin-main">{children}</main>
       </div>
     </div>

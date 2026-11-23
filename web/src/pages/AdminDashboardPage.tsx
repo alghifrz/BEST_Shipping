@@ -158,6 +158,10 @@ export function AdminDashboardPage() {
     );
   }
 
+  const dashLoading =
+    vessels.isLoading || missing.isLoading || todayReports.isLoading || weekReports.isLoading || pms.isLoading;
+  const dashError = vessels.isError || missing.isError || todayReports.isError || pms.isError;
+
   const opsSlices = [
     { label: "Bisa berlayar", value: stats.byOps.bisa_berlayar, color: "var(--color-tertiary)" },
     { label: "Perlu pemeriksaan", value: stats.byOps.perlu_pemeriksaan, color: "var(--color-secondary)" },
@@ -175,15 +179,34 @@ export function AdminDashboardPage() {
           <h1 className="t-title-1">{greetingName(me.data.display_name)}</h1>
           <p className="t-subhead t-secondary">Monitoring armada · {today}</p>
         </div>
-        {stats.missingCount > 0 ? (
+        {dashLoading ? (
+          <span className="badge">Memuat…</span>
+        ) : dashError ? (
+          <span className="badge badge--danger">Sebagian data gagal dimuat</span>
+        ) : stats.missingCount > 0 ? (
           <Link to="/admin/laporan" className="btn btn--tinted">
-            {stats.missingCount} kapal belum lapor →
+            {stats.missingCount} kapal belum lapor
           </Link>
         ) : (
           <span className="badge badge--success">Kepatuhan harian lengkap</span>
         )}
       </header>
 
+      {dashError ? (
+        <div className="banner" role="alert">
+          <span className="banner__dot" aria-hidden="true" />
+          <div>
+            <p className="banner__title">Gagal memuat ringkasan</p>
+            <p className="banner__body">Muat ulang halaman atau buka menu Laporan / PMS secara langsung.</p>
+          </div>
+        </div>
+      ) : null}
+
+      {dashLoading ? (
+        <section className="island">
+          <p className="t-body t-secondary">Memuat ringkasan armada…</p>
+        </section>
+      ) : (
       <section className="kpi-strip">
         <article className="island kpi-strip__item">
           <p className="t-caption t-muted">Kepatuhan hari ini</p>
@@ -196,7 +219,7 @@ export function AdminDashboardPage() {
           </p>
         </article>
         <article className={`island kpi-strip__item${stats.missingCount > 0 ? " island--accent" : ""}`}>
-          <p className="t-caption" style={stats.missingCount > 0 ? { color: "rgba(255,255,255,0.85)" } : undefined}>
+          <p className="t-caption" style={stats.missingCount > 0 ? { color: "rgba(255,255,255,0.88)" } : undefined}>
             Belum lapor
           </p>
           <p className="t-large-title t-num">{stats.missingCount}</p>
@@ -223,7 +246,9 @@ export function AdminDashboardPage() {
           <p className="t-footnote t-secondary">checklist selesai</p>
         </article>
       </section>
+      )}
 
+      {!dashLoading ? (
       <section className="dash-grid">
         <article className="island dash-panel stack">
           <div className="row row--between">
@@ -279,7 +304,7 @@ export function AdminDashboardPage() {
               <p className="t-footnote t-muted">Periode {period}</p>
             </div>
             <Link to="/admin/pms" className="btn btn--plain">
-              Detail →
+              Detail
             </Link>
           </div>
           {stats.pmsTotal === 0 ? (
@@ -331,18 +356,26 @@ export function AdminDashboardPage() {
           ) : null}
         </article>
       </section>
+      ) : null}
 
       <section className="island stack">
         <div className="row row--between">
           <div>
             <h2 className="t-headline">Laporan hari ini</h2>
-            <p className="t-footnote t-muted">{stats.reportedToday} entri</p>
+            <p className="t-footnote t-muted">
+              {todayReports.isLoading ? "…" : `${stats.reportedToday} entri`}
+            </p>
           </div>
           <Link to="/admin/laporan" className="btn btn--plain">
-            Semua laporan →
+            Semua laporan
           </Link>
         </div>
         {todayReports.isLoading ? <p className="t-body t-secondary">Memuat…</p> : null}
+        {todayReports.isError ? (
+          <p className="t-body t-secondary" role="alert">
+            Gagal memuat daftar laporan.
+          </p>
+        ) : null}
         {todayReports.data && todayReports.data.items.length === 0 ? (
           <p className="t-body t-secondary">Belum ada laporan masuk hari ini.</p>
         ) : null}

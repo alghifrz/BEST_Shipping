@@ -131,8 +131,8 @@ export function ReportDetailPage() {
               <p className="t-body t-secondary">Keterangan: {detail.data.remarks}</p>
             ) : null}
             <p className="t-body t-secondary">
-              RH — ME/P: {detail.data.rh_me_p ?? "—"} · ME/S: {detail.data.rh_me_s ?? "—"} · AE/P:{" "}
-              {detail.data.rh_ae_1 ?? "—"} · AE/S: {detail.data.rh_ae_2 ?? "—"}
+              RH: ME/P {detail.data.rh_me_p ?? "-"} · ME/S {detail.data.rh_me_s ?? "-"} · AE/P{" "}
+              {detail.data.rh_ae_1 ?? "-"} · AE/S {detail.data.rh_ae_2 ?? "-"}
             </p>
           </section>
 

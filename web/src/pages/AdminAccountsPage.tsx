@@ -309,7 +309,7 @@ export function AdminAccountsPage() {
                 <div className="stack stack--sm">
                   <p className="field__label">Kapal ditugaskan</p>
                   {vesselOptions.length === 0 ? (
-                    <p className="t-footnote t-secondary">Belum ada kapal — buat di tab Kapal.</p>
+                    <p className="t-footnote t-secondary">Belum ada kapal. Buat di tab Kapal.</p>
                   ) : (
                     vesselOptions.map((v) => (
                       <label key={v.id} className="check">

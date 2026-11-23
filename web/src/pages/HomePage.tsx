@@ -122,6 +122,8 @@ export function HomePage() {
       !n.is_read &&
       (n.kind === "pms_reminder" || n.kind === "pms_monthly" || n.kind === "daily_missing"),
   );
+  const statusLoading = vessels.isLoading || reports.isLoading || pms.isLoading;
+  const statusError = vessels.isError || reports.isError || pms.isError;
 
   async function onLogout() {
     await logout();
@@ -149,6 +151,16 @@ export function HomePage() {
         <p className="t-subhead t-secondary">Ringkasan hari ini & perawatan bulanan.</p>
       </header>
 
+      {vessels.isError ? (
+        <div className="banner" role="alert">
+          <span className="banner__dot" aria-hidden="true" />
+          <div>
+            <p className="banner__title">Gagal memuat kapal</p>
+            <p className="banner__body">Periksa koneksi, lalu muat ulang halaman.</p>
+          </div>
+        </div>
+      ) : null}
+
       {(vessels.data?.items.length ?? 0) > 1 ? (
         <VesselPicker
           vessels={vessels.data?.items ?? []}
@@ -164,38 +176,53 @@ export function HomePage() {
       ) : null}
 
       <section className="kkm-status" aria-label="Status hari ini">
-        <article className={`kkm-status__card${todayReport ? " kkm-status__card--ok" : " kkm-status__card--warn"}`}>
-          <p className="t-caption t-muted">Daily Report · {today}</p>
-          <p className="kkm-status__value">{todayReport ? "Sudah dikirim" : "Belum lapor"}</p>
-          <Link to={todayReport ? `/laporan/${todayReport.id}` : "/laporan"} className="btn btn--tinted">
-            {todayReport ? "Lihat laporan" : "Isi sekarang"}
-          </Link>
-        </article>
+        {statusLoading ? (
+          <article className="kkm-status__card">
+            <p className="t-body t-secondary">Memuat status…</p>
+          </article>
+        ) : null}
+        {statusError && !statusLoading ? (
+          <article className="kkm-status__card" role="alert">
+            <p className="kkm-status__value">Status tidak dapat dimuat</p>
+            <p className="t-footnote t-secondary">Coba muat ulang. Aksi utama di bawah tetap tersedia.</p>
+          </article>
+        ) : null}
+        {!statusLoading && !statusError ? (
+          <>
+            <article className={`kkm-status__card${todayReport ? " kkm-status__card--ok" : " kkm-status__card--warn"}`}>
+              <p className="t-caption t-muted">Daily Report · {today}</p>
+              <p className="kkm-status__value">{todayReport ? "Sudah dikirim" : "Belum lapor"}</p>
+              <Link to={todayReport ? `/laporan/${todayReport.id}` : "/laporan"} className="btn btn--tinted">
+                {todayReport ? "Lihat laporan" : "Isi sekarang"}
+              </Link>
+            </article>
 
-        <article className={`kkm-status__card${openPMS.length === 0 ? " kkm-status__card--ok" : " kkm-status__card--warn"}`}>
-          <p className="t-caption t-muted">PMS · {period}</p>
-          {periodPMS.length === 0 ? (
-            <p className="kkm-status__value">Belum ada checklist</p>
-          ) : (
-            <ul className="kkm-status__list">
-              {periodPMS.map((c) => (
-                <li key={c.id}>
-                  <Link to={`/pms/${c.id}`} className="kkm-status__link">
-                    <span>
-                      {pmsDeptLabel(c.department)}
-                      {c.item_count != null ? ` · ${c.done_count ?? 0}/${c.item_count}` : null}
-                    </span>
-                    <span className={pmsStatusBadge(c.status)}>{PMS_STATUS_LABELS[c.status] ?? c.status}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link to="/pms" className="btn btn--plain">
-            {openPMS.length > 0 ? `${openPMS.length} belum selesai` : "Buka PMS"}
-            {unreadCount > 0 ? ` · ${unreadCount} notifikasi` : ""}
-          </Link>
-        </article>
+            <article className={`kkm-status__card${openPMS.length === 0 ? " kkm-status__card--ok" : " kkm-status__card--warn"}`}>
+              <p className="t-caption t-muted">PMS · {period}</p>
+              {periodPMS.length === 0 ? (
+                <p className="kkm-status__value">Belum ada checklist</p>
+              ) : (
+                <ul className="kkm-status__list">
+                  {periodPMS.map((c) => (
+                    <li key={c.id}>
+                      <Link to={`/pms/${c.id}`} className="kkm-status__link">
+                        <span>
+                          {pmsDeptLabel(c.department)}
+                          {c.item_count != null ? ` · ${c.done_count ?? 0}/${c.item_count}` : null}
+                        </span>
+                        <span className={pmsStatusBadge(c.status)}>{PMS_STATUS_LABELS[c.status] ?? c.status}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to="/pms" className="btn btn--plain">
+                {openPMS.length > 0 ? `${openPMS.length} belum selesai` : "Buka PMS"}
+                {unreadCount > 0 ? ` · ${unreadCount} notifikasi` : ""}
+              </Link>
+            </article>
+          </>
+        ) : null}
       </section>
 
       {reminderNotifs.length > 0 ? (

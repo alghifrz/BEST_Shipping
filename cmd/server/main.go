@@ -1,4 +1,4 @@
-// Command server runs the HTTP API and (later) serves the web assets.
+// Command server runs the HTTP API and serves the built web app (SPA).
 package main
 
 import (
@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -54,6 +57,7 @@ func run() error {
 
 	r.Get("/healthz", httpx.Healthz(conn))
 	registerModules(r, cfg, conn)
+	mountWeb(r, cfg, log)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -92,6 +96,31 @@ func run() error {
 	}
 	log.Info("http server stopped")
 	return nil
+}
+
+func mountWeb(r chi.Router, cfg config.Config, log *slog.Logger) {
+	webDir := strings.TrimSpace(cfg.WebDir)
+	if webDir == "" {
+		log.Info("web spa disabled", "reason", "WEB_DIR empty")
+		return
+	}
+	abs, err := filepath.Abs(webDir)
+	if err != nil {
+		log.Info("web spa disabled", "web_dir", webDir, "err", err.Error())
+		return
+	}
+	st, err := os.Stat(abs)
+	if err != nil || !st.IsDir() {
+		log.Info("web spa disabled", "web_dir", abs, "err", "directory not found")
+		return
+	}
+	index := filepath.Join(abs, "index.html")
+	if _, err := os.Stat(index); err != nil {
+		log.Info("web spa disabled", "web_dir", abs, "err", "index.html missing")
+		return
+	}
+	log.Info("web spa enabled", "web_dir", abs)
+	r.Handle("/*", httpx.SPA(abs))
 }
 
 func registerModules(r chi.Router, cfg config.Config, conn *sql.DB) {

@@ -64,6 +64,7 @@ services:
       LOG_FORMAT: json
       LOG_LEVEL: ${LOG_LEVEL:-info}
       UPLOAD_DIR: /data/uploads
+      WEB_DIR: /app/web
     volumes:
       - staging_uploads:/data/uploads
     depends_on:

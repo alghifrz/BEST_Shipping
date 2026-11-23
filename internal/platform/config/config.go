@@ -18,6 +18,7 @@ type Config struct {
 	LogFormat    string // json | text
 	LogLevel     string // debug | info | warn | error
 	UploadDir    string
+	WebDir       string // built React assets (empty = do not serve SPA)
 }
 
 // IsProduction reports whether the app runs in production.
@@ -38,6 +39,7 @@ func Load(getenv func(string) string) (Config, error) {
 		DatabaseURL: getenv("DATABASE_URL"),
 		LogLevel:    get("LOG_LEVEL", "info"),
 		UploadDir:   get("UPLOAD_DIR", "data/uploads"),
+		WebDir:      get("WEB_DIR", "web"),
 	}
 
 	var errs []error

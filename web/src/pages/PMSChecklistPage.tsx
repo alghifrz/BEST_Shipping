@@ -170,7 +170,7 @@ export function PMSChecklistPage() {
                 ).map(([label, value]) => (
                   <div key={label} className="field" style={{ flex: "1 1 5.5rem", minWidth: "5.5rem" }}>
                     <span className="field__label">{label}</span>
-                    <p className="t-title-3 t-num">{value ?? "—"}</p>
+                    <p className="t-title-3 t-num">{value ?? "-"}</p>
                   </div>
                 ))}
               </div>
@@ -193,7 +193,7 @@ export function PMSChecklistPage() {
                   item.status === "done" ? (
                     <div className="stack stack--sm">
                       <p className="t-footnote t-secondary">
-                        Tanggal: {item.done_on || "—"}
+                        Tanggal: {item.done_on || "-"}
                         {item.notes ? ` · Catatan: ${item.notes}` : ""}
                       </p>
                     </div>
@@ -275,7 +275,7 @@ export function PMSChecklistPage() {
           {me.data.role === "kkm" && (!submitted || correcting) ? (
             <div className="stack stack--sm">
               {correcting ? (
-                <p className="t-footnote t-secondary">Mode koreksi — perubahan akan dicatat di audit.</p>
+                <p className="t-footnote t-secondary">Mode koreksi: perubahan akan dicatat di audit.</p>
               ) : null}
               <button
                 type="button"

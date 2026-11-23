@@ -1,10 +1,10 @@
 /*
   tokens.css — BEST Fleet Monitoring
-  Visual: Liquid Glass + Floating Island (docs/knowledge/design_system_glassy_ios_floating_island.md)
+  Visual: Floating chrome glass + solid content islands (see DESIGN.md).
 
   Warna UI: putih / netral mendominasi (kanvas, kartu, teks, border).
   Brand primary/secondary/tertiary HANYA untuk aksen bisnis
-  (CTA utama, status sukses, sorotan KPI) — jangan mewarnai seluruh UI.
+  (CTA utama, status sukses, sorotan KPI). Jangan mewarnai seluruh UI.
 */
 
 :root {
@@ -79,6 +79,9 @@
   --color-primary-hover: #01015c;
   --color-primary-soft: rgba(2, 1, 128, 0.08);
   --color-secondary: #ff6805;
+  /* Darker orange for white-on-orange surfaces (WCAG AA vs #fff ≥ 4.5:1) */
+  --color-secondary-strong: #a84400;
+  --color-secondary-strong-hover: #8f3a00;
   --color-secondary-hover: #e05600;
   --color-secondary-soft: rgba(255, 104, 5, 0.12);
   --color-tertiary: #0a8207;
@@ -100,7 +103,7 @@
 
   --label: #0f1123;
   --label-2: #5b607a;
-  --label-3: #8e93ad;
+  --label-3: #5c6178;
 
   --separator: rgba(17, 24, 39, 0.08);
   --fill: rgba(17, 24, 39, 0.04);
@@ -117,7 +120,7 @@
   --badge-success-bg: #edfaed;
   --badge-success-fg: #065704;
   --badge-warning-bg: #fff4ed;
-  --badge-warning-fg: #e04f00;
+  --badge-warning-fg: #9a3412;
   --badge-info-bg: rgba(2, 1, 128, 0.06);
   --badge-info-fg: var(--color-primary);
 
@@ -134,7 +137,7 @@
 
   --shadow-island: 0 12px 32px -8px rgba(2, 1, 128, 0.06), 0 2px 6px -1px rgba(15, 17, 35, 0.03);
   --shadow-nav: 0 16px 40px -10px rgba(2, 1, 128, 0.1);
-  --shadow-secondary-glow: 0 16px 32px -8px rgba(255, 104, 5, 0.35);
+  --shadow-secondary-glow: 0 16px 32px -8px rgba(168, 68, 0, 0.35);
   --shadow-float: 0 20px 48px -16px rgba(15, 17, 35, 0.14);
   --shadow-raised: 0 1px 3px rgba(17, 24, 39, 0.06), 0 4px 12px -4px rgba(2, 1, 128, 0.08);
 

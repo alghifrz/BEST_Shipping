@@ -298,7 +298,7 @@ export function AdminPMSPage() {
                             <span className={`badge ${pmsPercentBadge(cell.percent)}`}>{cell.percent}%</span>
                           </Link>
                         ) : (
-                          <span className="t-muted">—</span>
+                          <span className="t-muted">-</span>
                         )}
                       </td>
                     ))}
