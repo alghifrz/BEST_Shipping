@@ -1,0 +1,25 @@
+---
+description: Konvensi testing untuk Go dan React
+globs: "**/*_test.go,web/**/*.test.ts,web/**/*.test.tsx"
+alwaysApply: false
+---
+
+# Testing
+
+Go:
+
+- Table-driven test untuk aturan domain (validasi RH, jatuh tempo PMS, flag purifier, status PMS).
+- Test integrasi untuk query SQL penting dengan PostgreSQL sungguhan (container), bukan mock database. Pakai migrasi yang sama dengan produksi.
+- Uji idempotensi submit Daily Report: kirim dua kali, hasilnya satu laporan.
+- Uji ledger RH: koreksi kantor tidak mengubah nilai asli kapal; nilai efektif berubah.
+- Uji batas: RH turun, RH melonjak lebih dari 24 jam per hari, mesin tidak ada, kapal tanpa purifier.
+- Uji audit: perubahan data penting menulis baris audit.
+- Uji otorisasi: KKM tidak bisa membaca atau menulis kapal lain.
+- Test deterministik: tidak bergantung pada jam sistem atau urutan; suntikkan waktu.
+
+React:
+
+- Uji perilaku yang dilihat pengguna (form KKM, status offline dan terkirim, validasi inline), bukan detail implementasi.
+- Uji alur draft offline: simpan draft, kembali online, terkirim sekali.
+
+Data uji selalu dummy. Jangan menyalin data asli BEST ke test.

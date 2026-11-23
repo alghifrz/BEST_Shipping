@@ -1,0 +1,27 @@
+---
+description: Konvensi React, TypeScript, dan PWA untuk frontend
+globs: "web/**/*.ts,web/**/*.tsx"
+alwaysApply: false
+---
+
+# React frontend
+
+Dua pengguna utama dengan kebutuhan berbeda:
+
+- PWA KKM: mobile-first, form singkat, sinyal lemah, offline.
+- Web admin dan technical team: padat data, grid cepat seperti Excel, dashboard.
+
+Aturan:
+
+- TypeScript strict. Hindari `any`; tipe dari kontrak API dibuat sekali dan dibagi.
+- Komponen kecil dan fungsional. Logika data di hook, bukan di JSX.
+- Data server dengan TanStack Query (usulan). Jangan menyimpan data server di state lokal tanpa alasan.
+- Form KKM: satu halaman, tanggal dan kapal terisi otomatis, area sentuh besar, validasi inline berbahasa Indonesia.
+- Draft form di MVP: simpan di `localStorage` perangkat (sesuai `mvp.md`). IndexedDB, antrean kirim, dan PWA offline penuh (DR-7) ditunda pasca-MVP; saat itu kirim idempotent dengan kunci (kapal, tanggal) dan tampilkan status "tersimpan di perangkat" serta "terkirim" dengan jelas.
+- Foto dikompres di klien sebelum upload dan diunggah terpisah dari laporan.
+- Input angka RH hanya angka. Status "Tidak terbaca" dipilih lewat kontrol terpisah, bukan diketik ke kolom angka.
+- Validasi RH yang gagal ditampilkan sebagai peringatan dengan konfirmasi, bukan blokir keras (RH-6).
+- Grid input (OVMS) mendukung navigasi keyboard dan paste dari Excel atau CSV.
+- Semua teks antarmuka dalam bahasa Indonesia, dikumpulkan agar mudah diubah. Tanggal dan jam tampil WIB.
+- Aksesibilitas dasar: label pada input, kontras cukup, fokus terlihat.
+- Jangan memasukkan data asli BEST ke fixture atau story. Pakai data dummy.

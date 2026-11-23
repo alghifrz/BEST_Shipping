@@ -1,0 +1,18 @@
+---
+description: Keamanan, privasi, dan larangan data asli BEST di repo
+alwaysApply: true
+---
+
+# Keamanan dan privasi
+
+- NDA dengan BEST belum ditandatangani. Jangan memasukkan data asli ke repo, fixture, seed, test, screenshot, atau prompt: nama kapal sungguhan, RH, nama PIC, isi file Excel asli, WDR asli. Pakai data dummy (`TB. KAPAL A`, `PIC A`).
+- Jangan commit secret (token, password, kunci API, kredensial storage). Baca dari environment; sediakan `.env.example` tanpa nilai asli.
+- Autentikasi dan otorisasi di server untuk setiap endpoint. KKM hanya boleh mengakses kapal yang ditugaskan; periksa di server, bukan hanya di UI.
+- Password disimpan dengan hash modern (argon2id atau bcrypt). Sesi punya masa berlaku. Batasi percobaan login.
+- Validasi dan batasi unggahan: tipe, ukuran, jumlah halaman. Jangan percaya ekstensi nama file; periksa isi.
+- Akses file lewat URL bertanda tangan berumur pendek. Tidak ada bucket publik.
+- Jangan log data pribadi, token, atau isi file.
+- Query selalu berparameter. Jangan membangun SQL dari input pengguna.
+- HTTPS di semua jalur. Atur header keamanan dasar pada server web.
+- Perubahan data penting tercatat di audit log (siapa, kapan, nilai lama, nilai baru, sumber).
+- Jika menemukan data yang tampak asli di repo, hentikan, laporkan, dan jangan menyalinnya ke tempat lain.

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview admin</title>
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<link rel="stylesheet" href="../src/styles/base.css">
+<link rel="stylesheet" href="../src/styles/components.css">
+</head>
+<body class="is-grouped">
+<div class="app-shell">
+  <nav class="sidebar" aria-label="Menu admin">
+    <div class="sidebar__brand">BEST Fleet</div>
+    <a class="sidebar__item" href="#">Ringkasan</a>
+    <a class="sidebar__item" href="#" aria-current="page">Laporan harian</a>
+    <a class="sidebar__item" href="#">Checklist PMS</a>
+    <a class="sidebar__item" href="#">Akun KKM</a>
+  </nav>
+  <main class="app-main stack stack--lg">
+    <div class="row row--between"><h1 class="t-large-title">Laporan harian</h1><a class="btn" href="#">Tambah akun KKM</a></div>
+
+    <div class="row row--wrap">
+      <div class="field" style="min-width:11rem"><label class="field__label" for="f-tgl">Tanggal</label><input class="input" id="f-tgl" type="date" value="2026-11-17"></div>
+      <div class="field" style="min-width:11rem"><label class="field__label" for="f-kapal">Kapal</label><select class="select" id="f-kapal"><option>Semua kapal</option><option>TB. KAPAL A</option><option>TB. KAPAL B</option></select></div>
+      <div class="field" style="min-width:11rem"><label class="field__label" for="f-status">Status</label><select class="select" id="f-status"><option>Semua status</option><option>Bisa berlayar</option><option>Perlu pemeriksaan</option><option>Tidak bisa berlayar</option></select></div>
+    </div>
+
+    <section class="stack stack--sm">
+      <h2 class="t-headline">Belum lapor hari ini</h2>
+      <div class="card row row--wrap"><span class="badge badge--danger">TB. KAPAL C</span><span class="t-subhead t-secondary">1 dari 3 kapal belum mengirim laporan.</span></div>
+    </section>
+
+    <section class="stack stack--sm">
+      <h2 class="t-headline">Laporan terbaru</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="sr-only">Daftar laporan harian</caption>
+          <thead><tr><th>Tanggal</th><th>Kapal</th><th>Pemeriksa</th><th>Status operasional</th><th class="num">Temuan</th><th class="num">RH ME (P)</th><th></th></tr></thead>
+          <tbody>
+        <tr><td class="t-num">17 Nov 2026</td><td>TB. KAPAL A</td><td>Chief Engineer</td><td><span class="badge badge--success">Bisa berlayar</span></td><td class="num">1</td><td class="num">12.480</td><td><a href="#">Detail</a></td></tr>
+        <tr><td class="t-num">17 Nov 2026</td><td>TB. KAPAL B</td><td>Chief Engineer</td><td><span class="badge badge--warning">Perlu pemeriksaan</span></td><td class="num">2</td><td class="num">9.754</td><td><a href="#">Detail</a></td></tr>
+        <tr><td class="t-num">16 Nov 2026</td><td>TB. KAPAL A</td><td>Captain</td><td><span class="badge badge--success">Bisa berlayar</span></td><td class="num">0</td><td class="num">12.462</td><td><a href="#">Detail</a></td></tr>
+        <tr><td class="t-num">16 Nov 2026</td><td>TB. KAPAL B</td><td>Chief Engineer</td><td><span class="badge badge--danger">Tidak bisa berlayar</span></td><td class="num">3</td><td class="num">9.730</td><td><a href="#">Detail</a></td></tr>
+        <tr><td class="t-num">15 Nov 2026</td><td>TB. KAPAL A</td><td>Chief Engineer</td><td><span class="badge badge--success">Bisa berlayar</span></td><td class="num">0</td><td class="num">12.440</td><td><a href="#">Detail</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="stack stack--sm">
+      <h2 class="t-headline">Akun KKM</h2>
+      <div class="list">
+        <div class="list__row"><div><div class="list__title">KKM A</div><div class="list__detail">TB. KAPAL A</div></div><label class="switch"><span class="t-subhead t-secondary">Aktif</span><input type="checkbox" role="switch" checked></label></div>
+        <div class="list__row"><div><div class="list__title">KKM B</div><div class="list__detail">TB. KAPAL B</div></div><label class="switch"><span class="t-subhead t-secondary">Aktif</span><input type="checkbox" role="switch" checked></label></div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

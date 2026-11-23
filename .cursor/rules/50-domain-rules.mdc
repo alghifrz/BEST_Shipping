@@ -1,0 +1,43 @@
+---
+description: Aturan bisnis RH, PMS, OVMS Purifier, Daily Report, WDR, dan downtime; pakai saat menyentuh modul tersebut
+globs: "internal/rh/**,internal/pms/**,internal/ovms/**,internal/dailyreport/**,internal/wdr/**,internal/downtime/**"
+alwaysApply: false
+---
+
+# Aturan domain (ringkas)
+
+Sebagian besar aturan di bawah (RH ledger, PMS, OVMS, WDR, downtime) di luar MVP. Lihat `05-mvp-scope.mdc`; jangan dibangun sekarang.
+
+Rujukan penuh: `docs/knowledge/domain-rules.md`. Jika kode bertentangan, perbaiki secara sadar dan catat.
+
+Daily Report:
+
+- Unik per (kapal, tanggal). Submit ulang adalah edit.
+- Checklist 9 item, Baik atau Kurang Baik; remarks wajib bila Kurang Baik.
+- Status operasional: Bisa berlayar, Perlu pemeriksaan, Tidak bisa berlayar.
+
+RH:
+
+- Ledger append-only. Nilai efektif adalah baris valid terbaru. Nilai asli kapal tidak dihapus.
+- Status: read, unreadable, office_corrected, estimate. Laporan dengan RH unreadable tetap diterima.
+- Validasi tidak turun dan maksimal 24 jam per hari per mesin; hasilnya peringatan, bukan penolakan.
+- Koreksi kantor memicu hitung ulang PMS berbasis jam untuk periode terdampak.
+
+PMS:
+
+- Interval kalender dari tanggal perawatan terakhir; interval jam dari RH saat perawatan terakhir.
+- Centang di Daily Report otomatis tercatat selesai.
+- Status Normal, Segera jatuh tempo, Overdue; ambang "segera" dapat diatur.
+
+OVMS Purifier:
+
+- Position SL atau STBY, RH purifier format jam:menit.
+- MERAH: SL, RH 0:00, kapal punya purifier. KUNING: SL, RH kosong. STBY tidak di-flag.
+- Flag dihitung saat dibaca, tidak disimpan.
+- Pemetaan periode 10:00-10:00 ke tanggal kalender BELUM FINAL (Q-2). Isolasi di satu fungsi, tandai `TODO(Q-2)`, jangan menebak diam-diam.
+
+WDR dan downtime:
+
+- File asli tidak boleh diubah atau dihapus; penggantian membuat versi baru.
+- Setiap WDR terkait satu event downtime atau ditandai "tanpa downtime".
+- Struktur downtime belum dimodelkan (Q-3). Jangan mengarang kolom; tanyakan atau tandai `TODO(Q-3)`.

@@ -1,0 +1,9 @@
+{
+  "name": "BEST Fleet Monitoring",
+  "short_name": "BEST Fleet",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f5f9",
+  "theme_color": "#020180",
+  "lang": "id"
+}

@@ -1,0 +1,165 @@
+/*
+  tokens.css — BEST Fleet Monitoring
+  Visual: Liquid Glass + Floating Island (docs/knowledge/design_system_glassy_ios_floating_island.md)
+
+  Warna UI: putih / netral mendominasi (kanvas, kartu, teks, border).
+  Brand primary/secondary/tertiary HANYA untuk aksen bisnis
+  (CTA utama, status sukses, sorotan KPI) — jangan mewarnai seluruh UI.
+*/
+
+:root {
+  /* UI produk = terang/putih. Brand primary hanya aksen; jangan ikut gelap sistem jadi indigo. */
+  color-scheme: light;
+
+  /* Tipografi (Apple stack; SF tidak dibundel) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter",
+    system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --fs-large-title: 2.125rem; /* 34 — hero metric / greeting */
+  --fs-title-1: 1.75rem; /* 28 */
+  --fs-title-2: 1.375rem; /* 22 */
+  --fs-title-3: 1.25rem; /* 20 */
+  --fs-headline: 1.0625rem; /* 17 */
+  --fs-body: 1.0625rem; /* 17 mobile; 14–15 desktop density */
+  --fs-callout: 1rem; /* 16 */
+  --fs-subhead: 0.9375rem; /* 15 */
+  --fs-footnote: 0.8125rem; /* 13 */
+  --fs-caption: 0.75rem; /* 12 */
+  --fs-caption-2: 0.6875rem; /* 11 */
+
+  --lh-tight: 1.2;
+  --lh-body: 1.35;
+  --lh-loose: 1.45;
+  --tracking-display: -0.025em;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* Spasi (grid 4; outer canvas 24, gap bento 20) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem; /* 20 — bento gap */
+  --space-6: 1.5rem; /* 24 — canvas / card padding */
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Radius (squircle / pill) */
+  --radius-xs: 0.5rem; /* 8 — chart bars */
+  --radius-sm: 0.75rem; /* 12 */
+  --radius-md: 1.125rem; /* 18 — inner */
+  --radius-lg: 1.625rem; /* 26 — card */
+  --radius-xl: 1.75rem; /* 28 — dock */
+  --radius-card: var(--radius-lg);
+  --radius-inner: var(--radius-md);
+  --radius-pill: 9999px;
+
+  --control-h: 2.75rem; /* 44 */
+  --tap-min: 2.75rem;
+  --icon-size: 1.25rem;
+
+  /* iOS-like spring feel (critically damped ≈ bounce 0) */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 100ms;
+  --dur: 280ms;
+  --dur-slow: 420ms;
+
+  --w-form: 28rem;
+  --w-content: 72rem;
+  --w-sidebar: 3.5rem; /* 56 — floating dock */
+
+  /* Brand — aksen bisnis saja (bukan warna UI utama) */
+  --color-primary: #020180;
+  --color-primary-hover: #01015c;
+  --color-primary-soft: rgba(2, 1, 128, 0.08);
+  --color-secondary: #ff6805;
+  --color-secondary-hover: #e05600;
+  --color-secondary-soft: rgba(255, 104, 5, 0.12);
+  --color-tertiary: #0a8207;
+  --color-tertiary-soft: rgba(10, 130, 7, 0.1);
+
+  /* Aksen interaktif (tombol utama, tautan, fokus) → primary brand */
+  --accent: var(--color-primary);
+  --accent-bg: var(--color-primary);
+  --accent-hover: var(--color-primary-hover);
+  --on-accent: #ffffff;
+  --accent-tint: var(--color-primary-soft);
+
+  /* UI surfaces — kanvas soft agar glass & depth terbaca */
+  --bg-canvas: #f4f5f9;
+  --bg: #f4f5f9;
+  --bg-grouped: #eef0f5;
+  --bg-row: rgba(255, 255, 255, 0.55);
+  --bg-elevated: #ffffff;
+
+  --label: #0f1123;
+  --label-2: #5b607a;
+  --label-3: #8e93ad;
+
+  --separator: rgba(17, 24, 39, 0.08);
+  --fill: rgba(17, 24, 39, 0.04);
+  --control-border: rgba(17, 24, 39, 0.14);
+
+  --danger: #e11d48;
+  --danger-bg: #e11d48;
+  --success: var(--color-tertiary);
+  --warning: var(--color-secondary);
+  --switch-on: var(--color-tertiary);
+
+  --badge-danger-bg: rgba(225, 29, 72, 0.1);
+  --badge-danger-fg: #be123c;
+  --badge-success-bg: #edfaed;
+  --badge-success-fg: #065704;
+  --badge-warning-bg: #fff4ed;
+  --badge-warning-fg: #e04f00;
+  --badge-info-bg: rgba(2, 1, 128, 0.06);
+  --badge-info-fg: var(--color-primary);
+
+  --focus-ring: rgba(2, 1, 128, 0.45);
+  --scrim: rgba(17, 24, 39, 0.32);
+
+  /* Glass — translucent supaya blur kanvas terbaca (Liquid Glass) */
+  --glass-surface: rgba(255, 255, 255, 0.72);
+  --glass-surface-elevated: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-blur: blur(24px) saturate(180%);
+  --glass-blur-nav: blur(32px) saturate(200%);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+
+  --shadow-island: 0 12px 32px -8px rgba(2, 1, 128, 0.06), 0 2px 6px -1px rgba(15, 17, 35, 0.03);
+  --shadow-nav: 0 16px 40px -10px rgba(2, 1, 128, 0.1);
+  --shadow-secondary-glow: 0 16px 32px -8px rgba(255, 104, 5, 0.35);
+  --shadow-float: 0 20px 48px -16px rgba(15, 17, 35, 0.14);
+  --shadow-raised: 0 1px 3px rgba(17, 24, 39, 0.06), 0 4px 12px -4px rgba(2, 1, 128, 0.08);
+
+  --material-bar: rgba(255, 255, 255, 0.82);
+  --material-blur: var(--glass-blur-nav);
+
+  /* Ambient mesh — depth untuk frosted glass (bukan flat putih) */
+  --canvas-mesh:
+    radial-gradient(120% 80% at 12% -10%, rgba(2, 1, 128, 0.07), transparent 55%),
+    radial-gradient(90% 70% at 92% 8%, rgba(255, 104, 5, 0.06), transparent 50%),
+    radial-gradient(70% 50% at 50% 100%, rgba(10, 130, 7, 0.04), transparent 55%),
+    linear-gradient(180deg, #f7f8fc 0%, var(--bg-canvas) 42%, #eef1f7 100%);
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  :root {
+    --control-h: 2.75rem; /* keep 44 for glassy CTAs; density via padding */
+    --fs-large-title: 1.75rem;
+    --fs-title-1: 1.5rem;
+    --fs-title-2: 1.25rem;
+    --fs-title-3: 1.125rem;
+    --fs-headline: 1rem;
+    --fs-body: 0.875rem; /* 14 — body/table */
+    --fs-callout: 0.875rem;
+    --fs-subhead: 0.8125rem;
+    --fs-footnote: 0.75rem;
+  }
+}

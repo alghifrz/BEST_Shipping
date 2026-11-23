@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preview KKM</title>
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<link rel="stylesheet" href="../src/styles/base.css">
+<link rel="stylesheet" href="../src/styles/components.css">
+</head>
+<body class="is-grouped has-tabbar">
+<header class="navbar">
+  <div class="navbar__bar"><span class="navbar__title">Daily Report</span><a href="#" class="btn btn--plain">Riwayat</a></div>
+  <div class="navbar__large"><h1 class="t-large-title">Laporan harian</h1><p class="t-subhead t-secondary">TB. KAPAL A &middot; Selasa, 17 November 2026</p></div>
+</header>
+<main class="container page stack stack--lg">
+
+  <section class="banner" role="status" aria-label="Notifikasi PMS">
+    <span class="banner__dot" aria-hidden="true"></span>
+    <div class="stack stack--sm" style="flex:1">
+      <div class="row row--between"><h2 class="banner__title">Checklist PMS November</h2><span class="badge badge--info">Baru</span></div>
+      <p class="banner__body">8 pekerjaan perlu diisi. Belum ada yang selesai.</p>
+      <div class="progress" style="--value:0" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="8" aria-label="Progres checklist PMS"><div class="progress__bar"></div></div>
+      <div><a href="#" class="btn btn--tinted">Buka checklist</a></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="list-header">Pemeriksa</h2>
+    <div class="list">
+      <div class="list__row list__row--stack">
+        <div class="field"><label class="field__label" for="pemeriksa">Pemeriksa</label>
+          <select class="select" id="pemeriksa"><option>Chief Engineer</option><option>Captain</option><option>Technical</option></select></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="list-header">Checklist harian</h2>
+    <div class="list">
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-bbm">BBM</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-bbm">
+          <label><input type="radio" name="bbm" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="bbm" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-oli">Oli</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-oli">
+          <label><input type="radio" name="oli" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="oli" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-air">Air pendingin</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-air">
+          <label><input type="radio" name="air" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="air" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-valve">Valve</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-valve">
+          <label><input type="radio" name="valve" value="baik" data-tone="success"><span>Baik</span></label>
+          <label><input type="radio" name="valve" value="kurang" data-tone="danger" checked><span>Kurang Baik</span></label>
+        </div>
+        <div class="field">
+          <label class="field__label" for="r-valve">Catatan untuk Valve</label>
+          <textarea class="textarea" id="r-valve" aria-invalid="true" aria-describedby="e-valve" placeholder="Jelaskan kondisinya"></textarea>
+          <p class="field__error" id="e-valve">Isi catatan untuk item Kurang Baik.</p>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-baterai">Baterai</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-baterai">
+          <label><input type="radio" name="baterai" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="baterai" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-mesin">Mesin running</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-mesin">
+          <label><input type="radio" name="mesin" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="mesin" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-panel">Panel</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-panel">
+          <label><input type="radio" name="panel" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="panel" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-kemudi">Kemudi</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-kemudi">
+          <label><input type="radio" name="kemudi" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="kemudi" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+      <div class="list__row list__row--stack">
+        <span class="list__title" id="l-listrik">Kelistrikan</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="l-listrik">
+          <label><input type="radio" name="listrik" value="baik" data-tone="success" checked><span>Baik</span></label>
+          <label><input type="radio" name="listrik" value="kurang" data-tone="danger"><span>Kurang Baik</span></label>
+        </div>
+      </div>
+    </div>
+    <p class="list-footer">Item Kurang Baik wajib diberi catatan.</p>
+  </section>
+
+  <section>
+    <h2 class="list-header">Status operasional</h2>
+    <div class="list">
+      <div class="list__row list__row--stack">
+        <div class="segmented" role="radiogroup" aria-label="Status operasional">
+          <label><input type="radio" name="ops" value="ok" data-tone="success" checked><span>Bisa berlayar</span></label>
+          <label><input type="radio" name="ops" value="cek"><span>Perlu pemeriksaan</span></label>
+          <label><input type="radio" name="ops" value="no" data-tone="danger"><span>Tidak bisa</span></label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="list-header">Running hours (opsional)</h2>
+    <div class="list">
+      <div class="list__row"><label class="list__title" for="rh-mep">ME (P)</label><input class="input t-num" style="max-width:9rem;text-align:right" id="rh-mep" inputmode="decimal" value="12480"></div>
+      <div class="list__row"><label class="list__title" for="rh-mes">ME (S)</label><input class="input t-num" style="max-width:9rem;text-align:right" id="rh-mes" inputmode="decimal" value="12311"></div>
+      <div class="list__row"><label class="list__title" for="rh-ae1">AE 1</label><input class="input t-num" style="max-width:9rem;text-align:right" id="rh-ae1" inputmode="decimal" placeholder="Opsional"></div>
+    </div>
+  </section>
+
+  <section class="stack">
+    <div class="field"><label class="field__label" for="catatan">Catatan umum</label><textarea class="textarea" id="catatan" placeholder="Opsional"></textarea></div>
+    <button class="btn btn--block" type="submit">Kirim laporan</button>
+    <p class="t-footnote t-secondary" style="text-align:center">Mengirim lagi hari ini akan mengubah laporan yang sama.</p>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="Menu utama">
+  <a class="tabbar__item" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Laporan</a>
+  <a class="tabbar__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
+  <a class="tabbar__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>PMS</a>
+</nav>
+</body>
+</html>

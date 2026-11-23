@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16
+    ports:
+      # Host 5433 avoids clashing with a local PostgreSQL often bound to 127.0.0.1:5432.
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: best
+      POSTGRES_PASSWORD: best
+      POSTGRES_DB: best_fleet
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U best -d best_fleet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:

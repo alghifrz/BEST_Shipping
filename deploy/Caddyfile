@@ -1,0 +1,5 @@
+# Staging by IP (HTTP only). Ganti ke blok domain+HTTPS setelah beli domain.
+:80 {
+	encode gzip
+	reverse_proxy server:8080
+}

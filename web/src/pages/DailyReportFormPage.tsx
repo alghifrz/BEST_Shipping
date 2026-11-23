@@ -1,0 +1,562 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  fetchChecklistMeta,
+  fetchMyReports,
+  fetchPreviousRH,
+  OPS_LABELS,
+  nowTimeWIB,
+  submitDailyReport,
+  todayWIB,
+  type ReportItemInput,
+  type SubmitDailyReportInput,
+} from "../api/dailyReport";
+import { fetchMe, logout } from "../api/auth";
+import { ApiError } from "../api/client";
+import { fetchVessels } from "../api/vessels";
+import { AppChrome } from "../components/AppChrome";
+import { VesselPicker } from "../components/VesselPicker";
+import {
+  clearDailyReportDraft,
+  loadDailyReportDraft,
+  pickDefaultVesselId,
+  saveDailyReportDraft,
+  setPreferredVesselId,
+} from "../lib/prefs";
+
+type MachineStatus = "baik" | "kurang_baik";
+
+function emptyItems(codes: { code: string }[]): ReportItemInput[] {
+  return codes.map((c) => ({ code: c.code, value: "baik", remarks: "" }));
+}
+
+export function DailyReportFormPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [vesselId, setVesselId] = useState("");
+  const me = useQuery({ queryKey: ["me"], queryFn: fetchMe, retry: false });
+  const vessels = useQuery({
+    queryKey: ["vessels"],
+    queryFn: fetchVessels,
+    enabled: !!me.data,
+  });
+  const checklist = useQuery({
+    queryKey: ["checklist-meta", vesselId],
+    queryFn: () => fetchChecklistMeta(vesselId),
+    enabled: !!me.data && !!vesselId,
+  });
+  const mine = useQuery({
+    queryKey: ["daily-reports", "mine"],
+    queryFn: () => fetchMyReports(30),
+    enabled: me.data?.role === "kkm",
+  });
+
+  const [reportDate, setReportDate] = useState(todayWIB());
+  const [checkTime, setCheckTime] = useState(() => nowTimeWIB());
+  const [bargeName, setBargeName] = useState("");
+  const [inspectorName, setInspectorName] = useState("");
+  const [ops, setOps] = useState("bisa_berlayar");
+  const [statusMe, setStatusMe] = useState<MachineStatus>("baik");
+  const [statusAe, setStatusAe] = useState<MachineStatus>("baik");
+  const [statusSteering, setStatusSteering] = useState<MachineStatus>("baik");
+  const [remarks, setRemarks] = useState("");
+  const [rhMeP, setRhMeP] = useState("");
+  const [rhMeS, setRhMeS] = useState("");
+  const [rhAeP, setRhAeP] = useState("");
+  const [rhAeS, setRhAeS] = useState("");
+  const [items, setItems] = useState<ReportItemInput[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [draftHint, setDraftHint] = useState<string | null>(null);
+  const [rhWarnings, setRhWarnings] = useState<string[] | null>(null);
+  const draftHydrated = useRef("");
+
+  const previousRH = useQuery({
+    queryKey: ["daily-reports", "previous-rh", vesselId, reportDate],
+    queryFn: () => fetchPreviousRH(vesselId, reportDate),
+    enabled: !!me.data && !!vesselId && !!reportDate,
+  });
+
+  useEffect(() => {
+    if (me.error instanceof ApiError && me.error.code === "unauthorized") {
+      navigate("/masuk", { replace: true });
+    }
+  }, [me.error, navigate]);
+
+  useEffect(() => {
+    if (me.data?.role === "admin") {
+      navigate("/admin/laporan", { replace: true });
+    }
+  }, [me.data, navigate]);
+
+  useEffect(() => {
+    const list = vessels.data?.items ?? [];
+    if (!list.length) return;
+    const next = pickDefaultVesselId(list.map((v) => v.id));
+    if (!vesselId || !list.some((v) => v.id === vesselId)) {
+      setVesselId(next);
+      setPreferredVesselId(next);
+    }
+  }, [vessels.data, vesselId]);
+
+  useEffect(() => {
+    if (me.data?.display_name && !inspectorName) {
+      setInspectorName(me.data.display_name);
+    }
+  }, [me.data, inspectorName]);
+
+  useEffect(() => {
+    if (!checklist.data?.items.length || !vesselId) return;
+    const key = `${vesselId}:${reportDate}`;
+    if (draftHydrated.current === key) return;
+    draftHydrated.current = key;
+    const draft = loadDailyReportDraft(vesselId, reportDate);
+    if (draft) {
+      setCheckTime(draft.checkTime || nowTimeWIB());
+      setBargeName(draft.bargeName);
+      setInspectorName(draft.inspectorName || me.data?.display_name || "");
+      setOps(draft.ops || "bisa_berlayar");
+      setStatusMe((draft.statusMe as MachineStatus) || "baik");
+      setStatusAe((draft.statusAe as MachineStatus) || "baik");
+      setStatusSteering((draft.statusSteering as MachineStatus) || "baik");
+      setRemarks(draft.remarks);
+      setRhMeP(draft.rhMeP);
+      setRhMeS(draft.rhMeS);
+      setRhAeP(draft.rhAeP);
+      setRhAeS(draft.rhAeS);
+      const byCode = new Map(draft.items.map((i) => [i.code, i]));
+      setItems(
+        checklist.data.items.map((c) => {
+          const d = byCode.get(c.code);
+          return d
+            ? { code: c.code, value: d.value, remarks: d.remarks }
+            : { code: c.code, value: "baik", remarks: "" };
+        }),
+      );
+      setDraftHint("Draft lokal dipulihkan — aman jika sinyal sempat putus.");
+    } else {
+      setItems(emptyItems(checklist.data.items));
+      setDraftHint(null);
+    }
+  }, [checklist.data, vesselId, reportDate, me.data?.display_name]);
+
+  useEffect(() => {
+    if (!vesselId || !reportDate || items.length === 0) return;
+    const t = window.setTimeout(() => {
+      saveDailyReportDraft({
+        vesselId,
+        reportDate,
+        checkTime,
+        bargeName,
+        inspectorName,
+        ops,
+        statusMe,
+        statusAe,
+        statusSteering,
+        remarks,
+        rhMeP,
+        rhMeS,
+        rhAeP,
+        rhAeS,
+        items,
+      });
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [
+    vesselId,
+    reportDate,
+    checkTime,
+    bargeName,
+    inspectorName,
+    ops,
+    statusMe,
+    statusAe,
+    statusSteering,
+    remarks,
+    rhMeP,
+    rhMeS,
+    rhAeP,
+    rhAeS,
+    items,
+  ]);
+
+  const existingToday = useMemo(() => {
+    if (!mine.data || !vesselId) return null;
+    return mine.data.items.find((r) => r.vessel_id === vesselId && r.report_date === reportDate) ?? null;
+  }, [mine.data, vesselId, reportDate]);
+
+  const mutation = useMutation({
+    mutationFn: (body: SubmitDailyReportInput) => submitDailyReport(body),
+    onSuccess: async (detail) => {
+      setOkMsg(existingToday ? "Laporan diperbarui." : "Laporan terkirim.");
+      setFormError(null);
+      setRhWarnings(null);
+      clearDailyReportDraft(vesselId, reportDate);
+      setDraftHint(null);
+      await queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      navigate(`/laporan/${detail.id}`, { replace: true });
+    },
+    onError: (err) => {
+      setOkMsg(null);
+      if (err instanceof ApiError && err.code === "rh_warnings") {
+        setRhWarnings(err.details.length ? err.details : [err.message]);
+        setFormError(null);
+        return;
+      }
+      setRhWarnings(null);
+      setFormError(err instanceof ApiError ? err.message : "Gagal mengirim laporan.");
+    },
+  });
+
+  function buildPayload(confirmRH: boolean): SubmitDailyReportInput {
+    return {
+      vessel_id: vesselId,
+      report_date: reportDate,
+      inspector_name: inspectorName.trim(),
+      check_time: checkTime.trim(),
+      barge_name: bargeName.trim(),
+      operational_status: ops,
+      status_me: statusMe,
+      status_ae: statusAe,
+      status_steering: statusSteering,
+      remarks: remarks.trim(),
+      rh_me_p: rhMeP.trim() || null,
+      rh_me_s: rhMeS.trim() || null,
+      rh_ae_1: rhAeP.trim() || null,
+      rh_ae_2: rhAeS.trim() || null,
+      rh_ae_3: null,
+      items,
+      confirm_rh_warnings: confirmRH || undefined,
+    };
+  }
+
+  function updateItem(code: string, patch: Partial<ReportItemInput>) {
+    setItems((prev) => prev.map((it) => (it.code === code ? { ...it, ...patch } : it)));
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setOkMsg(null);
+    setRhWarnings(null);
+    if (!vesselId) {
+      setFormError("Nama tugboat wajib dipilih.");
+      return;
+    }
+    if (!inspectorName.trim()) {
+      setFormError("Nama pemeriksa (KKM) wajib diisi.");
+      return;
+    }
+    for (const it of items) {
+      if (it.value === "kurang_baik" && !it.remarks.trim()) {
+        const label = checklist.data?.items.find((c) => c.code === it.code)?.label ?? it.code;
+        setFormError(`Isi keterangan untuk item yang Kurang Baik: ${label}`);
+        return;
+      }
+    }
+    mutation.mutate(buildPayload(false));
+  }
+
+  function confirmRHAndSubmit() {
+    setRhWarnings(null);
+    mutation.mutate(buildPayload(true));
+  }
+
+  async function onLogout() {
+    await logout();
+    queryClient.clear();
+    navigate("/masuk", { replace: true });
+  }
+
+  if (!me.data) {
+    return (
+      <main className="container page">
+        <div className="island">
+          <p className="t-body t-secondary">Memuat…</p>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <AppChrome me={me.data} onLogout={onLogout} withCtaDock>
+      <header className="stack stack--sm">
+        <p className="t-caption t-muted">Preventive maintenance</p>
+        <h1 className="t-title-1">Laporan cek harian</h1>
+        <p className="t-subhead t-secondary">
+          {existingToday
+            ? "Sudah ada laporan untuk tanggal ini — kirim ulang akan memperbarui."
+            : "Sesuai form cek harian PM: 10 bagian, status mesin, dan running hours."}
+        </p>
+      </header>
+
+      <form id="daily-report-form" className="stack stack--lg" onSubmit={onSubmit} noValidate>
+        {formError ? (
+          <p className="field__error" role="alert">
+            {formError}
+          </p>
+        ) : null}
+        {okMsg ? (
+          <p className="t-body" role="status">
+            {okMsg}
+          </p>
+        ) : null}
+
+        {draftHint ? (
+          <p className="t-footnote t-secondary" role="status">
+            {draftHint}
+          </p>
+        ) : null}
+
+        <section className="island island--elevated stack">
+          <VesselPicker
+            vessels={vessels.data?.items ?? []}
+            value={vesselId}
+            label="Nama tugboat"
+            onChange={(id) => {
+              setVesselId(id);
+              setPreferredVesselId(id);
+              draftHydrated.current = "";
+            }}
+          />
+          <div className="field">
+            <label className="field__label" htmlFor="barge">
+              Nama tongkang
+            </label>
+            <input
+              id="barge"
+              className="input"
+              placeholder="mis. BG.AZAMARA 3032"
+              value={bargeName}
+              onChange={(e) => setBargeName(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="report_date">
+              Tanggal
+            </label>
+            <input
+              id="report_date"
+              className="input"
+              type="date"
+              value={reportDate}
+              onChange={(e) => setReportDate(e.target.value)}
+              required
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="check_time">
+              Jam pengecekan
+            </label>
+            <input
+              id="check_time"
+              className="input"
+              type="time"
+              value={checkTime}
+              onChange={(e) => setCheckTime(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="inspector">
+              Dibuat oleh (Chief Engineer / KKM)
+            </label>
+            <input
+              id="inspector"
+              className="input"
+              value={inspectorName}
+              onChange={(e) => setInspectorName(e.target.value)}
+              required
+            />
+          </div>
+        </section>
+
+        <section className="stack stack--sm">
+          <p className="list-header">Bagian dicek ({checklist.data?.items.length ?? 10})</p>
+          <div className="list">
+            {(checklist.data?.items ?? []).map((def, idx) => {
+              const item = items.find((i) => i.code === def.code) ?? {
+                code: def.code,
+                value: "baik" as const,
+                remarks: "",
+              };
+              return (
+                <div key={def.code} className="list__row list__row--stack">
+                  <div className="stack stack--sm">
+                    <span className="t-caption t-muted">No. {idx + 1}</span>
+                    <span className="list__title">{def.label}</span>
+                  </div>
+                  <div className="segmented" role="group" aria-label={def.label}>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`item-${def.code}`}
+                        checked={item.value === "baik"}
+                        data-tone="success"
+                        onChange={() => updateItem(def.code, { value: "baik", remarks: "" })}
+                      />
+                      <span>Baik</span>
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`item-${def.code}`}
+                        checked={item.value === "kurang_baik"}
+                        data-tone="danger"
+                        onChange={() => updateItem(def.code, { value: "kurang_baik" })}
+                      />
+                      <span>Kurang Baik</span>
+                    </label>
+                  </div>
+                  {item.value === "kurang_baik" ? (
+                    <div className="field">
+                      <label className="field__label" htmlFor={`remarks-${def.code}`}>
+                        Keterangan (wajib)
+                      </label>
+                      <textarea
+                        id={`remarks-${def.code}`}
+                        className="textarea"
+                        value={item.remarks}
+                        onChange={(e) => updateItem(def.code, { remarks: e.target.value })}
+                        required
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="island stack">
+          <p className="t-caption t-muted">Kondisi operasional</p>
+          {(
+            [
+              ["status_me", "Kondisi ME bisa dioperasikan", statusMe, setStatusMe],
+              ["status_ae", "Kondisi AE bisa dioperasikan", statusAe, setStatusAe],
+              ["status_steering", "Kondisi steering", statusSteering, setStatusSteering],
+            ] as const
+          ).map(([id, label, value, setValue]) => (
+            <div key={id} className="field">
+              <span className="field__label">{label}</span>
+              <div className="segmented" role="group" aria-label={label}>
+                <label>
+                  <input
+                    type="radio"
+                    name={id}
+                    checked={value === "baik"}
+                    data-tone="success"
+                    onChange={() => setValue("baik")}
+                  />
+                  <span>Baik</span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name={id}
+                    checked={value === "kurang_baik"}
+                    data-tone="danger"
+                    onChange={() => setValue("kurang_baik")}
+                  />
+                  <span>Kurang Baik</span>
+                </label>
+              </div>
+            </div>
+          ))}
+
+          <div className="field">
+            <label className="field__label" htmlFor="ops">
+              Bisa berlayar / tidak bisa
+            </label>
+            <select id="ops" className="select" value={ops} onChange={(e) => setOps(e.target.value)}>
+              {Object.entries(OPS_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="field__label" htmlFor="remarks">
+              Keterangan (diisi bila ada tanda-tanda kerusakan)
+            </label>
+            <textarea
+              id="remarks"
+              className="textarea"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+            />
+          </div>
+        </section>
+
+        <section className="island stack">
+          <p className="t-caption t-muted">Running hours (opsional)</p>
+          {previousRH.data?.previous ? (
+            <p className="t-footnote t-secondary">
+              Acuan {previousRH.data.previous.report_date}: ME/P {previousRH.data.previous.rh_me_p ?? "—"} · ME/S{" "}
+              {previousRH.data.previous.rh_me_s ?? "—"} · AE/P {previousRH.data.previous.rh_ae_1 ?? "—"} · AE/S{" "}
+              {previousRH.data.previous.rh_ae_2 ?? "—"}
+            </p>
+          ) : (
+            <p className="t-footnote t-secondary">Belum ada RH sebelumnya untuk kapal ini.</p>
+          )}
+          <div className="row row--wrap">
+            {(
+              [
+                ["rh_me_p", "ME/P", rhMeP, setRhMeP],
+                ["rh_me_s", "ME/S", rhMeS, setRhMeS],
+                ["rh_ae_p", "AE/P", rhAeP, setRhAeP],
+                ["rh_ae_s", "AE/S", rhAeS, setRhAeS],
+              ] as const
+            ).map(([id, label, value, setValue]) => (
+              <div key={id} className="field" style={{ flex: "1 1 6rem", minWidth: "6rem" }}>
+                <label className="field__label" htmlFor={id}>
+                  {label}
+                </label>
+                <input
+                  id={id}
+                  className="input"
+                  inputMode="decimal"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+          {rhWarnings ? (
+            <div className="banner island--elevated" role="alertdialog" aria-labelledby="rh-warn-title">
+              <span className="banner__dot" aria-hidden="true" />
+              <div className="stack stack--sm" style={{ flex: 1 }}>
+                <p className="banner__title" id="rh-warn-title">
+                  Running hours perlu konfirmasi
+                </p>
+                <ul className="t-body t-secondary" style={{ margin: 0, paddingLeft: "1.1rem" }}>
+                  {rhWarnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+                <div className="row row--wrap">
+                  <button type="button" className="btn btn--tinted" onClick={confirmRHAndSubmit} disabled={mutation.isPending}>
+                    Tetap kirim
+                  </button>
+                  <button type="button" className="btn btn--plain" onClick={() => setRhWarnings(null)}>
+                    Perbaiki dulu
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+      </form>
+
+      <div className="cta-dock">
+        <button type="submit" form="daily-report-form" className="btn" disabled={mutation.isPending}>
+          {mutation.isPending ? "Mengirim…" : existingToday ? "Perbarui laporan" : "Kirim laporan"}
+        </button>
+      </div>
+    </AppChrome>
+  );
+}

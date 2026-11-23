@@ -1,0 +1,22 @@
+---
+description: Ringkasan proyek BEST Fleet Monitoring dan di mana menemukan konteks
+alwaysApply: true
+---
+
+# Ringkasan proyek
+
+Sistem monitoring teknik armada tugboat PT BEST Shipping Lines, dibuat oleh Diuk Solution. Go modular monolith, PostgreSQL, React (PWA untuk KKM).
+
+Sebelum mengubah kode, baca:
+
+- `AGENTS.md` dan `PROJECT_CONTEXT.md` di root.
+- `docs/knowledge/domain-rules.md` bila menyentuh RH, PMS, OVMS, WDR, atau downtime.
+- `docs/knowledge/requirements.md` untuk ID kebutuhan (RH-5, DR-4, dst.).
+- `docs/knowledge/open-questions.md` sebelum membuat aturan bisnis yang belum pasti.
+
+Konvensi bahasa:
+
+- Kode, identifier, komentar, dan pesan commit dalam bahasa Inggris.
+- Teks antarmuka dan dokumen proyek dalam bahasa Indonesia.
+
+Rujuk ID kebutuhan di commit dan PR (mis. `feat(rh): add correction ledger (RH-5)`). Gunakan Conventional Commits.

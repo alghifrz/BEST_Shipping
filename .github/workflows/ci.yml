@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: best
+          POSTGRES_PASSWORD: best
+          POSTGRES_DB: best_fleet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U best -d best_fleet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: development
+      HTTP_ADDR: ":8080"
+      SESSION_TTL: 168h
+      COOKIE_SECURE: "false"
+      LOG_FORMAT: text
+      LOG_LEVEL: info
+      DATABASE_URL: postgres://best:best@localhost:5432/best_fleet_test?sslmode=disable
+      TEST_DATABASE_URL: postgres://best:best@localhost:5432/best_fleet_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install sqlc
+        uses: sqlc-dev/setup-sqlc@v4
+        with:
+          sqlc-version: "1.29.0"
+
+      - name: Migrate test database
+        run: go run ./cmd/migrate up
+
+      - name: Vet
+        run: go vet ./cmd/... ./internal/... ./migrations/...
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64.8
+          args: ./cmd/... ./internal/... ./migrations/...
+
+      - name: Test
+        run: go test ./cmd/... ./internal/... ./migrations/...
+
+      - name: sqlc generate has no diff
+        run: |
+          sqlc generate
+          git diff --exit-code -- internal/audit internal/auth internal/master
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build

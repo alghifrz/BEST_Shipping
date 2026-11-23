@@ -1,0 +1,38 @@
+---
+description: Scope MVP yang berlaku sekarang; apa yang dibangun dan apa yang ditunda
+alwaysApply: true
+---
+
+# Scope MVP
+
+Selama MVP, hanya bangun yang tercantum di `docs/knowledge/mvp.md`. Rule ini menang bila bertentangan dengan rule atau dokumen lain soal apa yang dikerjakan sekarang. MVP dipresentasikan ke tim BEST, jadi alur utama harus rapi dan tidak rusak di demo.
+
+Dibangun di MVP:
+
+- Login (peran `admin` dan `kkm`), tiga akun awal lewat seed: 1 admin dan 2 KKM. Satu KKM satu kapal.
+- Form Daily Report KKM: 9 item checklist, status ME / AE / Steering, status operasional, remarks, RH angka opsional. Satu laporan per kapal per hari.
+- Penyimpanan di PostgreSQL dan riwayat laporan milik KKM.
+- Checklist PMS bulanan: scheduler tanggal 1 pukul 08:00 WIB membuat satu checklist per kapal per bulan dari template pekerjaan bulanan (di-seed) dan satu notifikasi di dalam aplikasi per KKM. KKM mengisi (sudah / belum, tanggal, catatan) dan mengirim. Idempotent: unik per kapal per bulan dan per penerima per bulan.
+- Admin: daftar dan detail laporan, filter, kapal belum lapor hari ini, status checklist PMS per kapal, kelola akun KKM dan penugasan kapal.
+- Audit minimal untuk akun, laporan, dan checklist PMS.
+- Seed data demo dummy.
+
+Jangan dibangun di MVP (jangan membuat tabel, endpoint, atau UI untuk ini):
+
+- Ledger RH, koreksi kantor, status RH.
+- PMS selain checklist bulanan: interval lain, interval berbasis jam, template per mesin atau per kapal, matriks, centang PMS di Daily Report, rekap kepatuhan, UI edit template.
+- Pengingat susulan checklist PMS.
+- OVMS Purifier, Downtime, WDR.
+- Dashboard grafik dan export Excel atau PDF.
+- Foto dan object storage.
+- PWA offline penuh dan antrean kirim.
+- WhatsApp dan web push.
+- Redis dan queue. Scheduler berjalan di proses worker dan memakai database.
+- Penguncian bulan.
+
+Prinsip:
+
+- Skema dibuat cukup rapi agar fitur pasca-MVP bisa ditambah tanpa menulis ulang (mis. `user_vessels` banyak-ke-banyak, `notifications` dengan kolom jenis, item checklist PMS menyalin nama pekerjaan dari template), tetapi jangan membuat tabel atau abstraksi untuk fitur yang ditunda.
+- Aturan keras tetap berlaku: tanpa data asli BEST (data demo dan seed dummy), tanpa hapus fisik, otorisasi di server (KKM hanya kapalnya), perubahan penting masuk audit.
+- Isi template pekerjaan PMS adalah dummy sampai file asli tersedia (Q-15). Tandai `TODO(Q-15)` di seed dan jangan mengarang interval atau pekerjaan spesifik BEST.
+- Jika sebuah permintaan menyentuh fitur di luar MVP, kerjakan versi paling sederhana yang diminta MVP dan catat sisanya di `docs/knowledge/backlog.md`. Jangan memperluas scope diam-diam.

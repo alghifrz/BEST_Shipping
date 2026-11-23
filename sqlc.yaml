@@ -1,0 +1,67 @@
+version: "2"
+overrides:
+  go:
+    overrides:
+      - db_type: "uuid"
+        go_type: "string"
+      - db_type: "uuid"
+        nullable: true
+        go_type:
+          type: "string"
+          pointer: true
+      - db_type: "jsonb"
+        go_type:
+          import: "encoding/json"
+          type: "RawMessage"
+      - db_type: "jsonb"
+        nullable: true
+        go_type:
+          import: "encoding/json"
+          type: "RawMessage"
+          pointer: true
+sql:
+  - engine: "postgresql"
+    queries: "internal/audit/queries"
+    schema: "migrations"
+    gen:
+      go:
+        package: "audit"
+        out: "internal/audit"
+        sql_package: "database/sql"
+        emit_json_tags: false
+  - engine: "postgresql"
+    queries: "internal/auth/queries"
+    schema: "migrations"
+    gen:
+      go:
+        package: "auth"
+        out: "internal/auth"
+        sql_package: "database/sql"
+        emit_json_tags: false
+  - engine: "postgresql"
+    queries: "internal/master/queries"
+    schema: "migrations"
+    gen:
+      go:
+        package: "master"
+        out: "internal/master"
+        sql_package: "database/sql"
+        emit_json_tags: false
+  - engine: "postgresql"
+    queries: "internal/dailyreport/queries"
+    schema: "migrations"
+    gen:
+      go:
+        package: "dailyreport"
+        out: "internal/dailyreport"
+        sql_package: "database/sql"
+        emit_json_tags: false
+  - engine: "postgresql"
+    queries: "internal/pms/queries"
+    schema: "migrations"
+    gen:
+      go:
+        package: "pms"
+        out: "internal/pms"
+        sql_package: "database/sql"
+        emit_json_tags: false

@@ -1,0 +1,35 @@
+---
+description: Batas modul dan aturan arsitektur modular monolith Go
+alwaysApply: true
+---
+
+# Arsitektur
+
+Satu aplikasi Go (modular monolith). Binary dipisah: `cmd/server` (API dan penyaji web), `cmd/worker` (job asinkron), `cmd/migrate`, dan `cmd/seed`. Satu image Docker, perintah berbeda per binary.
+
+## Berlaku di MVP
+
+- Modul yang dibangun: `auth`, `master`, `dailyreport`, `pms`, `audit`, `notify`, `platform`.
+- `auth` adalah modul sendiri (users dan sesi), bukan bagian `platform`.
+- `platform` hanya infrastruktur: `config`, `db`, `logging`, `httpx`, `scheduler`. Tidak boleh bergantung pada modul domain.
+- Tanpa queue/Redis. Scheduler berjalan di proses worker dan memakai database.
+- Submit Daily Report tidak memanggil `rh` atau `downtime` (modul itu belum ada di MVP). RH di MVP hanya kolom angka opsional pada laporan.
+- `audit` dipanggil dari lapisan service dalam transaksi yang sama, bukan dari handler HTTP.
+- Modul tidak membaca atau menulis tabel milik modul lain. Panggil service modul itu lewat interface.
+- Tidak ada import melingkar antar modul.
+
+## Arsitektur target pasca-MVP
+
+Modul di `internal/` (ditambah saat didanai): `master`, `dailyreport`, `rh`, `pms`, `ovms`, `downtime`, `wdr`, `dashboard`, `audit`, `notify`, `auth`, `platform`.
+
+Aturan batas modul (target):
+
+- Modul tidak membaca atau menulis tabel milik modul lain. Panggil service modul itu lewat interface.
+- Hanya `dashboard` boleh query lintas tabel, dan hanya untuk baca.
+- Submit Daily Report berjalan dalam satu transaksi: `dailyreport` memanggil `rh`, `pms`, lalu `downtime` (draft event).
+- Pekerjaan berat (hitung ulang PMS setelah koreksi RH, rekap, kompres foto, notifikasi) dikirim ke worker lewat queue. Job harus idempotent.
+- `audit` dipanggil dari lapisan service dalam transaksi yang sama, bukan dari handler HTTP.
+- `platform` berisi infrastruktur (`config`, `db`, `logging`, `httpx`, `scheduler`, plus `storage` dan `queue` saat fitur terkait masuk) dan tidak boleh bergantung pada modul domain. `auth` tetap modul sendiri.
+- Tidak ada import melingkar antar modul. Jika dua modul saling membutuhkan, ekstrak interface kecil atau pakai event internal.
+
+Keputusan besar yang diubah harus lewat ADR di `docs/knowledge/adr/`.

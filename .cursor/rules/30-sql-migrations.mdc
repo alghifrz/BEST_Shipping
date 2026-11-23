@@ -1,0 +1,24 @@
+---
+description: Aturan SQL dan migrasi PostgreSQL
+globs: "migrations/**/*.sql,**/*.sql"
+alwaysApply: false
+---
+
+# SQL dan migrasi
+
+- Satu perubahan skema per file migrasi, bernama berurutan (`NNNN_deskripsi.sql`). Migrasi yang sudah dipakai tidak boleh diedit; buat migrasi baru.
+- Setiap migrasi punya bagian up dan down yang bisa dijalankan (alat migrasi dikunci di Sprint 0).
+- Primary key `uuid` atau `bigint identity`; konsisten di seluruh skema.
+- Kolom waktu bertipe `timestamptz`, disimpan UTC. Nama `created_at`, `updated_at`.
+- Data bisnis tidak dihapus fisik. Tambahkan `is_active boolean` atau `archived_at`, dan jangan beri hak DELETE.
+- Tabel audit append-only: tanpa UPDATE dan DELETE untuk role aplikasi.
+- Ledger RH: tanpa UPDATE dan DELETE pada baris historis. Koreksi adalah INSERT baru.
+- Constraint penting di database, bukan hanya di aplikasi:
+  - unik (vessel_id, report_date) untuk Daily Report (DR-4);
+  - foreign key antar tabel dalam satu modul;
+  - CHECK untuk nilai enumerasi (status RH, status PMS, Position SL atau STBY).
+- Foreign key lintas modul diperbolehkan di level skema, tetapi kode aplikasi tidak boleh menyentuh tabel modul lain.
+- Beri indeks untuk kolom filter dan join yang sering (kapal, tanggal, mesin). Ukur dengan `EXPLAIN` sebelum menambah indeks spekulatif.
+- Nilai turunan (flag purifier, status PMS) tidak disimpan sebagai kolom. Gunakan view atau query.
+- Jangan memasukkan data asli BEST di migrasi atau seed. Seed hanya data dummy.
+- Migrasi yang mengubah data besar harus aman dijalankan ulang dan tidak mengunci tabel lama tanpa alasan.

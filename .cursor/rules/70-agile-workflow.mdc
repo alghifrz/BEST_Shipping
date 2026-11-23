@@ -1,0 +1,26 @@
+---
+description: Alur kerja agile dengan vertical slice dan Definition of Done
+alwaysApply: true
+---
+
+# Alur kerja agile
+
+Proyek ini agile, bukan waterfall. Pecah pekerjaan menjadi vertical slice: satu kemampuan yang berfungsi dari UI sampai database.
+
+- Slice 1: login dan seed 3 akun (1 admin, 2 KKM).
+- Slice 2: Daily Report (form KKM, penyimpanan, pantauan admin). Di MVP, "RH" berarti kolom angka opsional pada laporan, bukan ledger.
+- Satu PR, satu slice. Kecil dan bisa direview. Jangan menggabungkan refactor besar dengan fitur.
+- Kerjakan bagian yang tidak bergantung pada pertanyaan terbuka (`docs/knowledge/open-questions.md`). Tandai sisanya `TODO(Q-<id>)`.
+- Jangan membangun lapisan spekulatif (abstraksi, tabel, atau fitur yang belum diminta backlog).
+- Backlog ada di `docs/knowledge/backlog.md`. Perbarui bila slice selesai atau berubah.
+
+Definition of Done:
+
+- Slice berfungsi end-to-end dan terkait ID kebutuhan.
+- Test lulus: unit untuk aturan domain, integrasi untuk query SQL penting.
+- Audit log tertulis untuk perubahan data penting.
+- Tidak ada data asli BEST, tidak ada hapus fisik.
+- Lint dan format lulus.
+- Dokumen terkait (`domain-rules.md`, `open-questions.md`, ADR) diperbarui bila keputusan berubah.
+
+Saat ragu soal aturan bisnis: tulis asumsi eksplisit di PR dan tanyakan, jangan menebak diam-diam.

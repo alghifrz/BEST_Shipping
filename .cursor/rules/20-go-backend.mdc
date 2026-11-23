@@ -1,0 +1,30 @@
+---
+description: Konvensi kode Go untuk backend
+globs: "**/*.go"
+alwaysApply: false
+---
+
+# Go backend
+
+Struktur per modul (contoh `internal/rh`):
+
+- `service.go`: aturan bisnis dan interface publik modul.
+- `repository.go` dan query sqlc: akses data.
+- `http.go`: handler HTTP tipis (parse, validasi bentuk, panggil service, tulis respons).
+- `model.go`: tipe domain.
+
+Aturan:
+
+- Handler tidak berisi aturan bisnis. Aturan di service.
+- Selalu teruskan `context.Context` sebagai argumen pertama.
+- Bungkus error dengan konteks (`fmt.Errorf("record rh: %w", err)`). Jangan menelan error.
+- Gunakan transaksi (`pgx.Tx`) bila satu operasi menulis ke lebih dari satu tabel atau memanggil modul lain.
+- Query SQL ditulis dengan sqlc. Jangan menyusun SQL dengan string concatenation dari input pengguna.
+- Simpan waktu sebagai UTC. Konversi ke `Asia/Jakarta` hanya di batas presentasi dan aturan "hari" bisnis.
+- Tidak ada `DELETE` pada data bisnis. Gunakan status nonaktif atau arsip.
+- Setiap perubahan data penting memanggil `audit.Record(ctx, tx, ...)` dalam transaksi yang sama.
+- Hindari global state dan `init()` berefek samping. Injeksi dependensi lewat konstruktor.
+- Logging terstruktur (`slog`). Jangan log data pribadi atau secret.
+- Hormati batas modul; impor hanya interface publik modul lain.
+- Format dengan `gofmt` dan lolos `golangci-lint` sebelum selesai.
+- Pesan error untuk pengguna (UI) dalam bahasa Indonesia; pesan log dan kode dalam bahasa Inggris.

@@ -1,0 +1,25 @@
+---
+description: Design system Liquid Glass + Floating Island untuk frontend
+globs: "web/**/*.ts,web/**/*.tsx,web/**/*.css,web/**/*.html"
+alwaysApply: false
+---
+
+# Design system
+
+Rujukan visual: `docs/knowledge/design_system_glassy_ios_floating_island.md`.
+Implementasi: `web/src/styles/tokens.css`, `base.css`, `components.css`.
+Ringkasan pola KKM/admin: `docs/knowledge/design-system.md` (ikuti warna/glass dari dokumen glassy bila bertentangan).
+
+Aturan:
+
+- Pakai token (`var(--...)`) untuk warna, spasi, radius, blur, bayangan. Jangan menulis hex atau px mentah di komponen.
+- UI didominasi putih/netral. Brand Primary `#020180`, Secondary `#ff6805`, Tertiary `#0a8207` HANYA aksen bisnis (CTA, status, KPI) — jangan mewarnai kanvas/teks/border dengan brand.
+- Surface: `.island` / list / card = glass putih. Navbar/tabbar = floating pill putih.
+- Tombol utama (`.btn`) pakai primary; sekunder `.btn--tinted` / `.btn--plain`.
+- Mobile (KKM): target sentuh minimal 44, satu aksi utama per layar. Desktop: floating dock/sidebar boleh ditambah belakangan.
+- UI dipaksa terang/putih (brand tidak mewarnai kanvas). Jangan menambah toggle tema di MVP.
+- Hormati `prefers-reduced-motion` dan `prefers-reduced-transparency` (glass jadi solid).
+- Warna bukan satu-satunya pembawa makna. Status selalu punya teks. Fokus keyboard selalu terlihat.
+- Teks UI berbahasa Indonesia, huruf kapital kalimat.
+- Jangan membundel font SF Pro. Pakai tumpukan di `tokens.css`.
+- Data preview/fixture hanya dummy. Tidak ada data asli BEST.

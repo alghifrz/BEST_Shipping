@@ -1,0 +1,175 @@
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import type { Principal } from "../api/auth";
+
+type Props = {
+  me: Principal;
+  onLogout: () => void;
+  children: ReactNode;
+};
+
+const nav = [
+  { to: "/admin", label: "Ringkasan", end: true, icon: IconHome },
+  { to: "/admin/laporan", label: "Laporan", icon: IconClipboard },
+  { to: "/admin/form-harian", label: "Form Harian", icon: IconList },
+  { to: "/admin/form-pms", label: "Form PMS", icon: IconWrench },
+  { to: "/admin/pms", label: "PMS", icon: IconShip },
+  { to: "/admin/akun", label: "Akun", icon: IconUsers },
+] as const;
+
+function IconHome() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12 3.2 3.5 10.2a1 1 0 0 0-.3.7V20a1 1 0 0 0 1 1h5.2v-5.5h5.2V21H19.8a1 1 0 0 0 1-1v-9.1a1 1 0 0 0-.3-.7L12 3.2Z"
+      />
+    </svg>
+  );
+}
+
+function IconClipboard() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M9 3.5h6a1.5 1.5 0 0 1 1.5 1.5v1H18a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1.5V5A1.5 1.5 0 0 1 9 3.5Zm0 2.5V5h6v1H9Zm1 4h4a1 1 0 1 1 0 2h-4a1 1 0 1 1 0-2Zm0 4h6a1 1 0 1 1 0 2h-6a1 1 0 1 1 0-2Z"
+      />
+    </svg>
+  );
+}
+
+function IconShip() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M4 16.5 12 4l8 12.5H4Zm2.4-1.5h11.2L12 7.6 6.4 15ZM3 19h18v2H3v-2Z"
+      />
+    </svg>
+  );
+}
+
+function IconList() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M4 6.5A1.5 1.5 0 1 1 4 9.5 1.5 1.5 0 0 1 4 6.5Zm4 .75h13a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2Zm-4 5.25a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm4 .75h13a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2Zm-4 5.25a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm4 .75h13a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2Z"
+      />
+    </svg>
+  );
+}
+
+function IconUsers() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12 12a3.75 3.75 0 1 0-3.75-3.75A3.75 3.75 0 0 0 12 12Zm-7.5 8.25v-.75A4.5 4.5 0 0 1 9 15h6a4.5 4.5 0 0 1 4.5 4.5v.75a.75.75 0 0 1-.75.75H5.25a.75.75 0 0 1-.75-.75Z"
+      />
+    </svg>
+  );
+}
+
+function IconWrench() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l.9-.9a4.5 4.5 0 0 1-5.8 5.8l-5.5 5.5a1.5 1.5 0 0 1-2.1-2.1l5.5-5.5a4.5 4.5 0 0 1 5.8-5.8l-.9.9Z"
+      />
+    </svg>
+  );
+}
+
+export function AdminShell({ me, onLogout, children }: Props) {
+  const loc = useLocation();
+
+  function isActive(to: string, end?: boolean) {
+    if (end) return loc.pathname === to;
+    return loc.pathname === to || loc.pathname.startsWith(`${to}/`);
+  }
+
+  const initials = me.display_name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+
+  return (
+    <div className="admin-shell page-enter">
+      <header className="admin-topnav">
+        <div className="admin-topnav__bar">
+          <Link to="/admin" className="admin-brand">
+            <span className="admin-brand__mark" aria-hidden="true">
+              B
+            </span>
+            <span className="admin-brand__name">BEST Fleet</span>
+            <span className="admin-brand__tag">Admin</span>
+          </Link>
+
+          <nav className="admin-pills" aria-label="Menu admin">
+            {nav.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.to, "end" in item ? item.end : false);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="admin-pills__item"
+                  aria-current={active ? "page" : undefined}
+                >
+                  <span className="admin-pills__icon" aria-hidden="true">
+                    <Icon />
+                  </span>
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="admin-topnav__right">
+            <div className="admin-profile" title={me.display_name}>
+              <span className="admin-profile__avatar" aria-hidden="true">
+                {initials || "A"}
+              </span>
+              <span className="admin-profile__meta">
+                <span className="admin-profile__name">{me.display_name}</span>
+                <span className="admin-profile__role">Kantor</span>
+              </span>
+            </div>
+            <button type="button" className="btn btn--plain" onClick={onLogout}>
+              Keluar
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="admin-body">
+        <aside className="admin-dock" aria-label="Pintasan">
+          {nav.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.to, "end" in item ? item.end : false);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="admin-dock__item"
+                aria-current={active ? "page" : undefined}
+              >
+                <span className="admin-dock__icon" aria-hidden="true">
+                  <Icon />
+                </span>
+                <span className="admin-dock__label">{item.label}</span>
+              </Link>
+            );
+          })}
+        </aside>
+
+        <main className="admin-main">{children}</main>
+      </div>
+    </div>
+  );
+}
