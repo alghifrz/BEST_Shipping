@@ -31,12 +31,15 @@ Aturan bisnis yang harus dipatuhi kode. Sumber: brief BEST. Jika kode bertentang
 
 ## PMS
 
-- Interval Engine: harian, mingguan, bulanan, 2 bulanan, dan berbasis jam (250, 500, 750, 1000, 1600).
-- Interval Deck: harian, mingguan, 2 mingguan, bulanan, 3 bulanan, 6 bulanan, tahunan. Deck hanya tanggal, bukan RH.
-- Jatuh tempo kalender dihitung dari tanggal perawatan terakhir. Jatuh tempo jam dihitung dari RH saat perawatan terakhir.
-- Tugas PMS yang dicentang di Daily Report otomatis tercatat selesai (tanggal, pelaksana, RH saat itu).
-- Status: Normal, Segera jatuh tempo, Overdue. Ambang "segera" dapat diatur.
-- Template PMS dikelola admin, disalin ke tiap kapal, lalu disesuaikan per kapal. Gearbox, steering gear, pompa, purifier MDO, oil water separator, dan winch jangkar ikut.
+- Interval Engine (MVP, ADR-0012): harian, mingguan, bulanan, 2 bulanan (`MONTHS`), dan berbasis jam (250, 500, 750, 1000, 1600).
+- Interval Deck (MVP, ADR-0013): harian, mingguan, 2 mingguan (`WEEKS(2)`), bulanan, 3 bulanan, 6 bulanan, dan tahunan. Deck hanya tanggal, bukan RH.
+- Jatuh tempo dihitung saat dibaca (tidak disimpan). Kalender bergulir dari pemeriksaan terakhir: harian +1 hari, mingguan +7 hari, `WEEKS(n)` +n×7 hari, bulanan +1 bulan, dan `MONTHS(n)` +n bulan. Jam: `rh_at_done` terakhir + interval, dibanding RH terkini dari sumber RH peralatan (Gear Box memakai RH Main Engine sisi yang sama).
+- Status PMS MVP: `SELESAI`, `BELUM`, `SEGERA` (sisa ≤ 10% interval, Q-17), `LEWAT`, `RH_BELUM_ADA`, `BELUM_ADA_BASELINE` (belum eksekusi/baseline, bukan lewat, Q-19).
+- Baris `is_advisory` bukan tugas dan dikecualikan dari perhitungan jatuh tempo. Daftar Engine saat ini tidak memiliki advisory; catatan pemeriksaan oli 750 jam adalah tugas wajib.
+- Eksekusi append-only; koreksi = baris baru atau `voided_at`. Unik satu eksekusi aktif per tugas per tanggal.
+- KKM hanya mencatat eksekusi untuk peralatan kapal yang ditugaskan. Checkbox dapat dicentang atau dibatalkan sebagai draft; perubahan satu kategori ditulis bersama saat "Simpan checklist" ditekan. Tugas berbasis jam mengambil RH terbaru dari Daily Report dan ditolak bila RH belum tersedia. Pembatalan data tersimpan memakai `voided_at` dan audit.
+- Centang di Daily Report otomatis tercatat selesai (PM-3) **ditunda**. Matriks lintas bulan (PM-4) **ditunda**.
+- Template Engine per jenis peralatan; instance per kapal di `vessel_equipment` (AE No.3 opsional). Gearbox, steering, pompa, purifier MDO, OWS, tanki, winch jangkar ikut model Engine.
 
 ## OVMS Purifier
 

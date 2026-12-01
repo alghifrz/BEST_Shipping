@@ -14,7 +14,7 @@ Arsitektur awal mencakup semua modul di brief (RH ledger, PMS, OVMS, downtime, W
 - Object storage ditunda (ADR-0008 berlaku saat foto dan WDR masuk).
 - Notifikasi MVP hanya di dalam aplikasi. WhatsApp (ADR-0009) menunggu keputusan budget.
 - RH di MVP hanya angka opsional di laporan, tanpa ledger. ADR-0003 berlaku saat fitur RH dikerjakan.
-- PMS di MVP hanya checklist bulanan: scheduler membuat satu checklist per kapal per bulan dari satu template pekerjaan (di-seed) dan satu notifikasi per KKM; KKM mengisi dan mengirim, admin memantau statusnya. Interval lain, interval berbasis jam, template per kapal, matriks, dan centang di Daily Report ditunda.
+- PMS di MVP awalnya hanya checklist bulanan. **Digantikan sebagian oleh ADR-0012:** PMS Engine (template, vessel_equipment, eksekusi, due on read) masuk MVP; checklist bulanan tetap ada sampai job scheduler diganti di slice terpisah. Deck, matriks, dan centang di Daily Report tetap ditunda.
 - ADR lain (modular monolith, Go, React, PostgreSQL, audit dan soft delete, status turunan, offline-first) tetap berlaku sebagai arah, dan diterapkan seperlunya.
 
 ## Alasan

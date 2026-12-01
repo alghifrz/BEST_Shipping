@@ -10,16 +10,8 @@ import {
   opsBadgeClass,
   todayWIB,
 } from "../api/dailyReport";
-import {
-  currentPeriodWIB,
-  fetchAdminPMS,
-  pmsDeptLabel,
-  PMS_STATUS_LABELS,
-  pmsStatusBadge,
-} from "../api/pms";
 import { fetchVessels } from "../api/vessels";
 import { AdminShell } from "../components/AdminShell";
-import { BarChart, ChartLegend, DonutChart, HBarList } from "../components/charts";
 
 function greetingName(name: string): string {
   const hour = Number(
@@ -36,21 +28,14 @@ function greetingName(name: string): string {
   return `Selamat malam, ${first}`;
 }
 
-function daysAgoWIB(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return new Intl.DateTimeFormat("en-CA", {
+function todayLongLabel(): string {
+  return new Intl.DateTimeFormat("id-ID", {
     timeZone: "Asia/Jakarta",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
     year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
-}
-
-function shortDayLabel(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d, 4));
-  return new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "Asia/Jakarta" }).format(dt);
+  }).format(new Date());
 }
 
 export function AdminDashboardPage() {
@@ -58,9 +43,6 @@ export function AdminDashboardPage() {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: fetchMe, retry: false });
   const today = todayWIB();
-  const period = currentPeriodWIB();
-  const from7 = daysAgoWIB(6);
-
   const vessels = useQuery({
     queryKey: ["vessels"],
     queryFn: fetchVessels,
@@ -71,19 +53,9 @@ export function AdminDashboardPage() {
     queryFn: fetchMissingToday,
     enabled: me.data?.role === "admin",
   });
-  const todayReports = useQuery({
+  const reports = useQuery({
     queryKey: ["daily-reports", "admin", "today", today],
-    queryFn: () => fetchAdminReports({ from: today, to: today, limit: 50 }),
-    enabled: me.data?.role === "admin",
-  });
-  const weekReports = useQuery({
-    queryKey: ["daily-reports", "admin", "week", from7, today],
-    queryFn: () => fetchAdminReports({ from: from7, to: today, limit: 200 }),
-    enabled: me.data?.role === "admin",
-  });
-  const pms = useQuery({
-    queryKey: ["pms", "admin", period],
-    queryFn: () => fetchAdminPMS(period),
+    queryFn: () => fetchAdminReports({ from: today, to: today, limit: 100 }),
     enabled: me.data?.role === "admin",
   });
 
@@ -94,53 +66,28 @@ export function AdminDashboardPage() {
   }, [me.error, navigate]);
 
   useEffect(() => {
-    if (me.data?.role === "kkm") navigate("/laporan", { replace: true });
+    if (me.data?.role === "kkm") navigate("/", { replace: true });
   }, [me.data, navigate]);
 
   const stats = useMemo(() => {
     const vesselCount = vessels.data?.items.length ?? 0;
     const missingCount = missing.data?.items.length ?? 0;
-    const reportedToday = todayReports.data?.items.length ?? 0;
-    const compliance =
-      vesselCount === 0 ? 0 : Math.round(((vesselCount - missingCount) / vesselCount) * 100);
-
-    const byOps = { bisa_berlayar: 0, perlu_pemeriksaan: 0, tidak_bisa_berlayar: 0 };
-    for (const r of todayReports.data?.items ?? []) {
-      if (r.operational_status in byOps) {
-        byOps[r.operational_status as keyof typeof byOps] += 1;
+    const reportCount = reports.data?.items.length ?? 0;
+    const compliance = vesselCount === 0
+      ? 0
+      : Math.round(((vesselCount - missingCount) / vesselCount) * 100);
+    const byOps = {
+      bisa_berlayar: 0,
+      perlu_pemeriksaan: 0,
+      tidak_bisa_berlayar: 0,
+    };
+    for (const report of reports.data?.items ?? []) {
+      if (report.operational_status in byOps) {
+        byOps[report.operational_status as keyof typeof byOps] += 1;
       }
     }
-
-    const pmsItems = pms.data?.items ?? [];
-    const pmsByStatus = { created: 0, partial: 0, submitted: 0 };
-    for (const c of pmsItems) {
-      if (c.status in pmsByStatus) pmsByStatus[c.status as keyof typeof pmsByStatus] += 1;
-    }
-
-    const dayKeys: string[] = [];
-    for (let i = 6; i >= 0; i--) dayKeys.push(daysAgoWIB(i));
-    const countByDay: Record<string, number> = Object.fromEntries(dayKeys.map((k) => [k, 0]));
-    for (const r of weekReports.data?.items ?? []) {
-      if (r.report_date in countByDay) countByDay[r.report_date] += 1;
-    }
-    const weekBars = dayKeys.map((k) => ({
-      label: shortDayLabel(k),
-      value: countByDay[k],
-      color: k === today ? "var(--color-secondary)" : "var(--color-primary)",
-    }));
-
-    return {
-      vesselCount,
-      missingCount,
-      reportedToday,
-      compliance,
-      byOps,
-      pmsTotal: pmsItems.length,
-      pmsDone: pmsByStatus.submitted,
-      pmsByStatus,
-      weekBars,
-    };
-  }, [vessels.data, missing.data, todayReports.data, weekReports.data, pms.data, today]);
+    return { vesselCount, missingCount, reportCount, compliance, byOps };
+  }, [vessels.data, missing.data, reports.data]);
 
   async function onLogout() {
     await logout();
@@ -152,254 +99,178 @@ export function AdminDashboardPage() {
     return (
       <main className="container page">
         <div className="island">
-          <p className="t-body t-secondary">Memuat…</p>
+          <p className="t-body t-secondary">Memuat dashboard…</p>
         </div>
       </main>
     );
   }
 
-  const dashLoading =
-    vessels.isLoading || missing.isLoading || todayReports.isLoading || weekReports.isLoading || pms.isLoading;
-  const dashError = vessels.isError || missing.isError || todayReports.isError || pms.isError;
-
-  const opsSlices = [
-    { label: "Bisa berlayar", value: stats.byOps.bisa_berlayar, color: "var(--color-tertiary)" },
-    { label: "Perlu pemeriksaan", value: stats.byOps.perlu_pemeriksaan, color: "var(--color-secondary)" },
-    { label: "Tidak bisa berlayar", value: stats.byOps.tidak_bisa_berlayar, color: "var(--danger)" },
-  ];
-  const coverageSlices = [
-    { label: "Sudah lapor", value: stats.reportedToday, color: "var(--color-primary)" },
-    { label: "Belum lapor", value: stats.missingCount, color: "var(--color-secondary)" },
-  ];
+  const loading = vessels.isLoading || missing.isLoading || reports.isLoading;
+  const hasError = vessels.isError || missing.isError || reports.isError;
+  const attentionCount = stats.byOps.perlu_pemeriksaan + stats.byOps.tidak_bisa_berlayar;
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-hero row row--between row--wrap">
-        <div className="stack stack--sm">
-          <h1 className="t-title-1">{greetingName(me.data.display_name)}</h1>
-          <p className="t-subhead t-secondary">Monitoring armada · {today}</p>
+      <header className="admin-dashboard-header">
+        <div>
+          <p>{todayLongLabel()}</p>
+          <h1>{greetingName(me.data.display_name)}</h1>
+          <span>Ringkasan operasional armada hari ini.</span>
         </div>
-        {dashLoading ? (
-          <span className="badge">Memuat…</span>
-        ) : dashError ? (
-          <span className="badge badge--danger">Sebagian data gagal dimuat</span>
-        ) : stats.missingCount > 0 ? (
+        {!loading && stats.missingCount > 0 ? (
           <Link to="/admin/laporan" className="btn btn--tinted">
             {stats.missingCount} kapal belum lapor
           </Link>
-        ) : (
-          <span className="badge badge--success">Kepatuhan harian lengkap</span>
-        )}
+        ) : null}
       </header>
 
-      {dashError ? (
-        <div className="banner" role="alert">
-          <span className="banner__dot" aria-hidden="true" />
+      {hasError ? (
+        <div className="admin-dashboard-alert" role="alert">
           <div>
-            <p className="banner__title">Gagal memuat ringkasan</p>
-            <p className="banner__body">Muat ulang halaman atau buka menu Laporan / PMS secara langsung.</p>
+            <strong>Sebagian data belum dapat dimuat</strong>
+            <span>Periksa koneksi atau buka halaman laporan secara langsung.</span>
           </div>
+          <button
+            type="button"
+            className="btn btn--tinted"
+            onClick={() => {
+              vessels.refetch();
+              missing.refetch();
+              reports.refetch();
+            }}
+          >
+            Muat ulang
+          </button>
         </div>
       ) : null}
 
-      {dashLoading ? (
-        <section className="island">
-          <p className="t-body t-secondary">Memuat ringkasan armada…</p>
+      {loading ? (
+        <section className="admin-dashboard-loading" role="status">
+          Menghitung ringkasan armada…
         </section>
       ) : (
-      <section className="kpi-strip">
-        <article className="island kpi-strip__item">
-          <p className="t-caption t-muted">Kepatuhan hari ini</p>
-          <p className="t-large-title t-num">{stats.compliance}%</p>
-          <div className="progress" style={{ ["--value" as string]: stats.compliance }}>
-            <div className="progress__bar" />
-          </div>
-          <p className="t-footnote t-secondary">
-            {stats.reportedToday} dari {stats.vesselCount} kapal aktif
-          </p>
-        </article>
-        <article className={`island kpi-strip__item${stats.missingCount > 0 ? " island--accent" : ""}`}>
-          <p className="t-caption" style={stats.missingCount > 0 ? { color: "rgba(255,255,255,0.88)" } : undefined}>
-            Belum lapor
-          </p>
-          <p className="t-large-title t-num">{stats.missingCount}</p>
-          <p
-            className="t-footnote"
-            style={stats.missingCount > 0 ? { color: "rgba(255,255,255,0.9)" } : undefined}
-          >
-            {stats.missingCount === 0
-              ? "Semua kapal sudah melapor"
-              : (missing.data?.items.map((v) => v.name).join(" · ") ?? "")}
-          </p>
-        </article>
-        <article className="island kpi-strip__item">
-          <p className="t-caption t-muted">Laporan masuk</p>
-          <p className="t-large-title t-num">{stats.reportedToday}</p>
-          <p className="t-footnote t-secondary">Hari ini (WIB)</p>
-        </article>
-        <article className="island kpi-strip__item">
-          <p className="t-caption t-muted">PMS {period}</p>
-          <p className="t-large-title t-num">
-            {stats.pmsDone}
-            <span className="t-title-3 t-secondary">/{stats.pmsTotal}</span>
-          </p>
-          <p className="t-footnote t-secondary">checklist selesai</p>
-        </article>
-      </section>
+        <>
+          <section className="admin-overview" aria-label="Ringkasan hari ini">
+            <article className="admin-overview__primary">
+              <div>
+                <p>Kepatuhan laporan</p>
+                <strong className="t-num">{stats.compliance}%</strong>
+                <span>{stats.reportCount} dari {stats.vesselCount} kapal sudah melapor</span>
+              </div>
+              <div className="progress" style={{ ["--value" as string]: stats.compliance }}>
+                <div className="progress__bar" />
+              </div>
+            </article>
+
+            <article className="admin-overview__metric">
+              <p>Laporan masuk</p>
+              <strong className="t-num">{stats.reportCount}</strong>
+              <span>hari ini</span>
+            </article>
+
+            <article className={`admin-overview__metric${stats.missingCount > 0 ? " admin-overview__metric--attention" : ""}`}>
+              <p>Belum lapor</p>
+              <strong className="t-num">{stats.missingCount}</strong>
+              <span>{stats.missingCount === 0 ? "semua lengkap" : "kapal"}</span>
+            </article>
+
+            <article className={`admin-overview__metric${attentionCount > 0 ? " admin-overview__metric--danger" : ""}`}>
+              <p>Perlu perhatian</p>
+              <strong className="t-num">{attentionCount}</strong>
+              <span>status operasional</span>
+            </article>
+          </section>
+
+          <section className="admin-operations-grid">
+            <article className="admin-dashboard-panel">
+              <div className="admin-panel-heading">
+                <div>
+                  <p>Kepatuhan harian</p>
+                  <h2>Kapal belum lapor</h2>
+                </div>
+                <span className={stats.missingCount > 0 ? "badge badge--warning" : "badge badge--success"}>
+                  {stats.missingCount}
+                </span>
+              </div>
+              {stats.missingCount === 0 ? (
+                <div className="admin-panel-empty">
+                  <strong>Semua kapal sudah melapor</strong>
+                  <span>Tidak ada tindak lanjut untuk hari ini.</span>
+                </div>
+              ) : (
+                <ul className="admin-missing-vessels">
+                  {(missing.data?.items ?? []).map((vessel) => (
+                    <li key={vessel.id}>
+                      <span>{vessel.name}</span>
+                      <span>Belum lapor</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to="/admin/laporan" className="admin-panel-link">Buka monitoring laporan</Link>
+            </article>
+
+            <article className="admin-dashboard-panel">
+              <div className="admin-panel-heading">
+                <div>
+                  <p>Laporan hari ini</p>
+                  <h2>Status operasional</h2>
+                </div>
+              </div>
+              <div className="admin-ops-list">
+                <StatusRow label="Bisa berlayar" value={stats.byOps.bisa_berlayar} tone="success" />
+                <StatusRow label="Perlu pemeriksaan" value={stats.byOps.perlu_pemeriksaan} tone="warning" />
+                <StatusRow label="Tidak bisa berlayar" value={stats.byOps.tidak_bisa_berlayar} tone="danger" />
+              </div>
+            </article>
+          </section>
+        </>
       )}
 
-      {!dashLoading ? (
-      <section className="dash-grid">
-        <article className="island dash-panel stack">
-          <div className="row row--between">
-            <div>
-              <h2 className="t-headline">Cakupan laporan</h2>
-              <p className="t-footnote t-muted">Sudah vs belum lapor hari ini</p>
-            </div>
-          </div>
-          <div className="dash-panel__chart">
-            <DonutChart
-              slices={coverageSlices}
-              centerLabel={`${stats.compliance}%`}
-              centerSub="kepatuhan"
-            />
-            <ChartLegend
-              items={coverageSlices.map((s) => ({ label: s.label, color: s.color, value: s.value }))}
-            />
-          </div>
-        </article>
-
-        <article className="island dash-panel stack">
+      <section className="admin-dashboard-panel">
+        <div className="admin-panel-heading admin-panel-heading--action">
           <div>
-            <h2 className="t-headline">Status operasional</h2>
-            <p className="t-footnote t-muted">Distribusi laporan hari ini</p>
+            <p>{today}</p>
+            <h2>Laporan terbaru</h2>
           </div>
-          <div className="dash-panel__chart">
-            <DonutChart
-              slices={opsSlices}
-              centerLabel={String(stats.reportedToday)}
-              centerSub="laporan"
-            />
-            <ChartLegend
-              items={opsSlices.map((s) => ({ label: s.label, color: s.color, value: s.value }))}
-            />
-          </div>
-        </article>
-
-        <article className="island dash-panel dash-panel--wide stack">
-          <div className="row row--between">
-            <div>
-              <h2 className="t-headline">Tren 7 hari</h2>
-              <p className="t-footnote t-muted">Jumlah laporan masuk per hari</p>
-            </div>
-            <span className="badge badge--info">{stats.vesselCount} kapal aktif</span>
-          </div>
-          <BarChart points={stats.weekBars} maxValue={Math.max(stats.vesselCount, 1)} />
-        </article>
-
-        <article className="island dash-panel stack">
-          <div className="row row--between">
-            <div>
-              <h2 className="t-headline">Progress PMS</h2>
-              <p className="t-footnote t-muted">Periode {period}</p>
-            </div>
-            <Link to="/admin/pms" className="btn btn--plain">
-              Detail
-            </Link>
-          </div>
-          {stats.pmsTotal === 0 ? (
-            <p className="t-body t-secondary">Belum ada checklist. Generate di menu PMS.</p>
-          ) : (
-            <HBarList
-              rows={[
-                {
-                  label: "Selesai",
-                  value: stats.pmsByStatus.submitted,
-                  max: stats.pmsTotal,
-                  color: "var(--color-tertiary)",
-                  detail: `${stats.pmsByStatus.submitted}/${stats.pmsTotal}`,
-                },
-                {
-                  label: "Sebagian",
-                  value: stats.pmsByStatus.partial,
-                  max: stats.pmsTotal,
-                  color: "var(--color-secondary)",
-                  detail: `${stats.pmsByStatus.partial}/${stats.pmsTotal}`,
-                },
-                {
-                  label: "Belum dibuka",
-                  value: stats.pmsByStatus.created,
-                  max: stats.pmsTotal,
-                  color: "var(--color-primary)",
-                  detail: `${stats.pmsByStatus.created}/${stats.pmsTotal}`,
-                },
-              ]}
-            />
-          )}
-          {pms.data && pms.data.items.some((c) => c.status !== "submitted") ? (
-            <div className="row row--wrap" style={{ marginTop: "var(--space-2)" }}>
-              {pms.data.items
-                .filter((c) => c.status !== "submitted")
-                .map((c) => (
-                  <Link key={c.id} to={`/admin/pms/${c.id}`} className="chip-link">
-                    <span>
-                      {c.vessel_name} · {pmsDeptLabel(c.department)}
-                    </span>
-                    <span className={pmsStatusBadge(c.status)}>
-                      {PMS_STATUS_LABELS[c.status] ?? c.status}
-                    </span>
-                  </Link>
-                ))}
-            </div>
-          ) : pms.data && pms.data.items.length > 0 ? (
-            <p className="t-footnote t-secondary">Semua checklist bulan ini sudah selesai.</p>
-          ) : null}
-        </article>
-      </section>
-      ) : null}
-
-      <section className="island stack">
-        <div className="row row--between">
-          <div>
-            <h2 className="t-headline">Laporan hari ini</h2>
-            <p className="t-footnote t-muted">
-              {todayReports.isLoading ? "…" : `${stats.reportedToday} entri`}
-            </p>
-          </div>
-          <Link to="/admin/laporan" className="btn btn--plain">
-            Semua laporan
-          </Link>
+          <Link to="/admin/laporan" className="btn btn--plain">Semua laporan</Link>
         </div>
-        {todayReports.isLoading ? <p className="t-body t-secondary">Memuat…</p> : null}
-        {todayReports.isError ? (
-          <p className="t-body t-secondary" role="alert">
-            Gagal memuat daftar laporan.
-          </p>
+
+        {reports.isLoading ? <p className="t-body t-secondary">Memuat laporan…</p> : null}
+        {reports.isError ? <p className="field__error" role="alert">Gagal memuat laporan hari ini.</p> : null}
+        {reports.data && reports.data.items.length === 0 ? (
+          <div className="admin-panel-empty">
+            <strong>Belum ada laporan masuk</strong>
+            <span>Laporan KKM akan muncul di sini.</span>
+          </div>
         ) : null}
-        {todayReports.data && todayReports.data.items.length === 0 ? (
-          <p className="t-body t-secondary">Belum ada laporan masuk hari ini.</p>
-        ) : null}
-        {todayReports.data && todayReports.data.items.length > 0 ? (
+        {reports.data && reports.data.items.length > 0 ? (
           <div className="table-wrap table-wrap--flush">
             <table className="table">
               <thead>
                 <tr>
                   <th>Kapal</th>
                   <th>Pemeriksa</th>
-                  <th>Status</th>
+                  <th>Status operasional</th>
+                  <th>Waktu masuk</th>
                 </tr>
               </thead>
               <tbody>
-                {todayReports.data.items.map((r) => (
-                  <tr key={r.id}>
+                {reports.data.items.map((report) => (
+                  <tr key={report.id}>
+                    <td><Link to={`/admin/laporan/${report.id}`}>{report.vessel_name}</Link></td>
+                    <td>{report.inspector_name}</td>
                     <td>
-                      <Link to={`/admin/laporan/${r.id}`}>{r.vessel_name}</Link>
-                    </td>
-                    <td>{r.inspector_name}</td>
-                    <td>
-                      <span className={opsBadgeClass(r.operational_status)}>
-                        {OPS_LABELS[r.operational_status] ?? r.operational_status}
+                      <span className={opsBadgeClass(report.operational_status)}>
+                        {OPS_LABELS[report.operational_status] ?? report.operational_status}
                       </span>
+                    </td>
+                    <td className="num">
+                      {new Intl.DateTimeFormat("id-ID", {
+                        timeZone: "Asia/Jakarta",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      }).format(new Date(report.submitted_at))}
                     </td>
                   </tr>
                 ))}
@@ -408,6 +279,27 @@ export function AdminDashboardPage() {
           </div>
         ) : null}
       </section>
+
+      <section className="admin-quick-actions" aria-label="Akses cepat">
+        <Link to="/admin/laporan">
+          <span>Laporan armada</span>
+          <small>Filter dan buka detail laporan</small>
+        </Link>
+        <Link to="/admin/akun">
+          <span>Akun KKM</span>
+          <small>Kelola akun dan penugasan kapal</small>
+        </Link>
+      </section>
     </AdminShell>
+  );
+}
+
+function StatusRow({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <div className="admin-ops-row">
+      <span className={`admin-ops-row__mark admin-ops-row__mark--${tone}`} aria-hidden="true" />
+      <span>{label}</span>
+      <strong className="t-num">{value}</strong>
+    </div>
   );
 }

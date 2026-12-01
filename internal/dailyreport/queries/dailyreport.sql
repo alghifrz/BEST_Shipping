@@ -111,6 +111,17 @@ WHERE vessel_id = $1 AND report_date < $2
 ORDER BY report_date DESC
 LIMIT 1;
 
+-- name: GetLatestDailyRH :one
+SELECT report_date, rh_me_p, rh_me_s, rh_ae_1, rh_ae_2, rh_ae_3
+FROM daily_reports
+WHERE vessel_id = $1
+  AND (
+    rh_me_p IS NOT NULL OR rh_me_s IS NOT NULL
+    OR rh_ae_1 IS NOT NULL OR rh_ae_2 IS NOT NULL OR rh_ae_3 IS NOT NULL
+  )
+ORDER BY report_date DESC
+LIMIT 1;
+
 -- name: CountVesselChecklistItems :one
 SELECT COUNT(*)::int
 FROM vessel_daily_checklist_items

@@ -37,4 +37,6 @@ Dampak positif, biaya, dan hal yang harus dijaga.
 | 0008 | Object storage terpisah dari database | Diputuskan |
 | 0009 | Notifikasi lewat WhatsApp Business API | Usulan, menunggu budget (Q-6) |
 | 0010 | Lokasi hosting | Terbuka (Q-7) |
-| 0011 | Scope MVP dan penundaan komponen | Diputuskan |
+| 0011 | Scope MVP dan penundaan komponen | Diputuskan (PMS Engine diganti ADR-0012) |
+| 0012 | PMS Engine di MVP | Diputuskan |
+| 0013 | PMS Deck berbasis kategori dan interval | Diputuskan |

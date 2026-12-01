@@ -1,5 +1,5 @@
 -- name: UpsertTaskTemplate :one
-INSERT INTO pms_task_templates (code, title, sort_order, is_active, department)
+INSERT INTO pms_monthly_task_templates (code, title, sort_order, is_active, department)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (code) DO UPDATE SET
     title = EXCLUDED.title,
@@ -10,13 +10,13 @@ ON CONFLICT (code) DO UPDATE SET
 RETURNING *;
 
 -- name: DeactivateAllTaskTemplates :exec
-UPDATE pms_task_templates
+UPDATE pms_monthly_task_templates
 SET is_active = false, updated_at = now()
 WHERE is_active = true;
 
 -- name: ListActiveTaskTemplates :many
 SELECT *
-FROM pms_task_templates
+FROM pms_monthly_task_templates
 WHERE is_active = true
 ORDER BY sort_order, code;
 
@@ -297,3 +297,363 @@ WHERE vessel_id = $1;
 SELECT id, name
 FROM vessels
 WHERE id = $1;
+
+-- —— PMS Engine (ADR-0012) ——
+
+-- name: UpsertEquipmentType :one
+INSERT INTO pms_equipment_types (code, name)
+VALUES ($1, $2)
+ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name
+RETURNING *;
+
+-- name: GetEquipmentTypeByCode :one
+SELECT *
+FROM pms_equipment_types
+WHERE code = $1;
+
+-- name: ListEquipmentTypes :many
+SELECT *
+FROM pms_equipment_types
+ORDER BY code;
+
+-- name: DeactivateEngineTaskTemplatesByType :exec
+UPDATE pms_task_templates
+SET is_active = false, updated_at = now()
+WHERE equipment_type_id = $1 AND is_active = true;
+
+-- name: InsertEngineTaskTemplate :one
+INSERT INTO pms_task_templates (
+    equipment_type_id, title, interval_kind, interval_value,
+    sort_order, is_advisory, is_active
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING *;
+
+-- name: ListActiveEngineTaskTemplates :many
+SELECT *
+FROM pms_task_templates
+WHERE is_active = true
+ORDER BY equipment_type_id, sort_order, title;
+
+-- name: ListActiveEngineTaskTemplatesByType :many
+SELECT *
+FROM pms_task_templates
+WHERE equipment_type_id = $1 AND is_active = true
+ORDER BY sort_order, title;
+
+-- name: CountActiveEngineTaskTemplatesByTypeCode :many
+SELECT et.code AS equipment_type_code,
+       COUNT(*) FILTER (WHERE NOT t.is_advisory)::int AS task_count,
+       COUNT(*) FILTER (WHERE t.is_advisory)::int AS advisory_count
+FROM pms_equipment_types et
+LEFT JOIN pms_task_templates t
+  ON t.equipment_type_id = et.id AND t.is_active = true
+GROUP BY et.code
+ORDER BY et.code;
+
+-- name: InsertVesselEquipment :one
+INSERT INTO vessel_equipment (
+    vessel_id, equipment_type_id, label, position,
+    is_active, rh_source_equipment_id
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING *;
+
+-- name: UpdateVesselEquipmentRHSource :one
+UPDATE vessel_equipment
+SET rh_source_equipment_id = $2, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: ListVesselEquipment :many
+SELECT ve.*
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'engine'
+ORDER BY ve.label;
+
+-- name: ListActiveVesselEquipment :many
+SELECT ve.*
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND ve.is_active = true
+  AND et.department = 'engine'
+ORDER BY ve.label;
+
+-- name: CountActiveNonAdvisoryTasksForVessel :one
+SELECT COUNT(*)::int
+FROM vessel_equipment ve
+JOIN pms_task_templates t ON t.equipment_type_id = ve.equipment_type_id
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND ve.is_active = true
+  AND t.is_active = true
+  AND t.is_advisory = false
+  AND et.department = 'engine';
+
+-- name: GetVesselEquipmentByID :one
+SELECT *
+FROM vessel_equipment
+WHERE id = $1;
+
+-- name: InsertPMSExecution :one
+INSERT INTO pms_executions (
+    vessel_equipment_id, task_template_id, done_on,
+    rh_at_done, note, done_by_user_id
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING *;
+
+-- name: VoidPMSExecution :one
+UPDATE pms_executions
+SET voided_at = now()
+WHERE id = $1 AND voided_at IS NULL
+RETURNING *;
+
+-- name: GetLatestActiveExecution :one
+SELECT *
+FROM pms_executions
+WHERE vessel_equipment_id = $1
+  AND task_template_id = $2
+  AND voided_at IS NULL
+ORDER BY done_on DESC, created_at DESC
+LIMIT 1;
+
+-- name: GetEngineTaskTemplateByID :one
+SELECT *
+FROM pms_task_templates
+WHERE id = $1;
+
+-- name: DeactivateVesselEquipment :one
+UPDATE vessel_equipment
+SET is_active = false, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: ActivateVesselEquipment :one
+UPDATE vessel_equipment
+SET is_active = true, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: CountVesselEquipment :one
+SELECT COUNT(*)::int
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'engine';
+
+-- —— PMS Deck ——
+
+-- name: UpsertDeckEquipmentType :one
+INSERT INTO pms_equipment_types (code, name, department)
+VALUES ($1, $2, 'deck')
+ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    department = 'deck'
+RETURNING *;
+
+-- name: DeactivateDeckTaskTemplates :exec
+UPDATE pms_task_templates t
+SET is_active = false, updated_at = now()
+FROM pms_equipment_types et
+WHERE et.id = t.equipment_type_id
+  AND et.department = 'deck'
+  AND t.is_active = true;
+
+-- name: UpsertDeckTaskTemplate :one
+INSERT INTO pms_task_templates (
+    code, equipment_type_id, title, interval_kind, interval_value,
+    sort_order, is_advisory, is_active
+) VALUES ($1, $2, $3, $4, $5, $6, false, true)
+ON CONFLICT (code) DO UPDATE SET
+    equipment_type_id = EXCLUDED.equipment_type_id,
+    title = EXCLUDED.title,
+    interval_kind = EXCLUDED.interval_kind,
+    interval_value = EXCLUDED.interval_value,
+    sort_order = EXCLUDED.sort_order,
+    is_advisory = false,
+    is_active = true,
+    updated_at = now()
+RETURNING *;
+
+-- name: UpsertDeckVesselEquipment :one
+INSERT INTO vessel_equipment (
+    vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id
+) VALUES ($1, $2, $3, NULL, true, NULL)
+ON CONFLICT (vessel_id, label) DO UPDATE SET
+    equipment_type_id = EXCLUDED.equipment_type_id,
+    is_active = true,
+    updated_at = now()
+RETURNING *;
+
+-- name: DeactivateDeckVesselEquipment :exec
+UPDATE vessel_equipment ve
+SET is_active = false, updated_at = now()
+FROM pms_equipment_types et
+WHERE et.id = ve.equipment_type_id
+  AND et.department = 'deck'
+  AND ve.is_active = true;
+
+-- name: ListDeckVesselEquipment :many
+SELECT ve.*
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'deck'
+  AND ve.is_active = true
+ORDER BY et.code;
+
+-- name: ListEquipmentTypesByDepartment :many
+SELECT *
+FROM pms_equipment_types
+WHERE department = $1
+ORDER BY name, code;
+
+-- name: ListTaskTemplatesByDepartment :many
+SELECT
+    t.id,
+    t.equipment_type_id,
+    et.code AS equipment_type_code,
+    et.name AS equipment_type_name,
+    t.title,
+    t.code,
+    t.interval_kind,
+    t.interval_value,
+    t.sort_order,
+    t.is_advisory,
+    t.is_active
+FROM pms_task_templates t
+JOIN pms_equipment_types et ON et.id = t.equipment_type_id
+WHERE et.department = $1
+ORDER BY et.name, t.sort_order, t.title;
+
+-- name: GetEquipmentTypeByID :one
+SELECT *
+FROM pms_equipment_types
+WHERE id = $1;
+
+-- name: InsertEquipmentTypeDept :one
+INSERT INTO pms_equipment_types (code, name, department)
+VALUES ($1, $2, $3)
+RETURNING *;
+
+-- name: UpdateEquipmentTypeName :one
+UPDATE pms_equipment_types
+SET name = $2
+WHERE id = $1
+RETURNING *;
+
+-- name: GetPMSTaskTemplateByID :one
+SELECT *
+FROM pms_task_templates
+WHERE id = $1;
+
+-- name: ListTaskTemplatesByEquipmentTypeID :many
+SELECT *
+FROM pms_task_templates
+WHERE equipment_type_id = $1
+ORDER BY sort_order, title;
+
+-- name: MaxTaskSortOrder :one
+SELECT COALESCE(MAX(sort_order), 0)::int AS max_order
+FROM pms_task_templates
+WHERE equipment_type_id = $1;
+
+-- name: InsertPMSTaskTemplate :one
+INSERT INTO pms_task_templates (
+    equipment_type_id, title, code, interval_kind, interval_value,
+    sort_order, is_advisory, is_active
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING *;
+
+-- name: UpdatePMSTaskTemplate :one
+UPDATE pms_task_templates
+SET title = $2,
+    code = $3,
+    interval_kind = $4,
+    interval_value = $5,
+    sort_order = $6,
+    is_advisory = $7,
+    is_active = $8,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: DeactivatePMSTaskTemplate :one
+UPDATE pms_task_templates
+SET is_active = false, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: ListDeckCategoryAssignment :many
+SELECT
+    et.id AS equipment_type_id,
+    et.code AS equipment_type_code,
+    et.name AS equipment_type_name,
+    ve.id AS vessel_equipment_id,
+    COALESCE(ve.is_active, false)::bool AS enabled
+FROM pms_equipment_types et
+LEFT JOIN LATERAL (
+    SELECT id, is_active
+    FROM vessel_equipment
+    WHERE vessel_id = $1 AND equipment_type_id = et.id
+    ORDER BY is_active DESC, created_at ASC
+    LIMIT 1
+) ve ON true
+WHERE et.department = 'deck'
+ORDER BY et.name, et.code;
+
+-- name: ListEngineVesselEquipmentAdmin :many
+SELECT
+    ve.id AS vessel_equipment_id,
+    ve.label AS vessel_label,
+    ve.position,
+    ve.is_active AS enabled,
+    et.id AS equipment_type_id,
+    et.code AS equipment_type_code,
+    et.name AS equipment_type_name
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'engine'
+ORDER BY ve.label;
+
+-- name: GetVesselEquipmentByVesselAndType :one
+SELECT *
+FROM vessel_equipment
+WHERE vessel_id = $1
+  AND equipment_type_id = $2
+ORDER BY is_active DESC, created_at ASC
+LIMIT 1;
+
+-- name: ListPMSExecutionsByVessel :many
+SELECT
+    e.vessel_equipment_id,
+    e.task_template_id,
+    e.done_on,
+    e.rh_at_done
+FROM pms_executions e
+JOIN vessel_equipment ve ON ve.id = e.vessel_equipment_id
+WHERE ve.vessel_id = $1
+  AND e.voided_at IS NULL
+ORDER BY e.done_on, e.created_at;
+
+-- name: ListPMSExecutionsInRange :many
+SELECT
+    e.id,
+    e.vessel_equipment_id,
+    e.task_template_id,
+    e.done_on,
+    ve.label AS vessel_equipment_label,
+    t.title AS task_title,
+    et.department
+FROM pms_executions e
+JOIN vessel_equipment ve ON ve.id = e.vessel_equipment_id
+JOIN pms_task_templates t ON t.id = e.task_template_id
+JOIN pms_equipment_types et ON et.id = t.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND e.voided_at IS NULL
+  AND e.done_on >= sqlc.arg(from_date)::date
+  AND e.done_on <= sqlc.arg(to_date)::date
+ORDER BY e.done_on DESC, t.title;

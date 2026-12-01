@@ -12,19 +12,22 @@ Dibangun di MVP:
 - Login (peran `admin` dan `kkm`), tiga akun awal lewat seed: 1 admin dan 2 KKM. Satu KKM satu kapal.
 - Form Daily Report KKM: 9 item checklist, status ME / AE / Steering, status operasional, remarks, RH angka opsional. Satu laporan per kapal per hari.
 - Penyimpanan di PostgreSQL dan riwayat laporan milik KKM.
-- Checklist PMS bulanan: scheduler tanggal 1 pukul 08:00 WIB membuat satu checklist per kapal per bulan dari template pekerjaan bulanan (di-seed) dan satu notifikasi di dalam aplikasi per KKM. KKM mengisi (sudah / belum, tanggal, catatan) dan mengirim. Idempotent: unik per kapal per bulan dan per penerima per bulan.
+- PMS Engine (ADR-0012): `pms_equipment_types`, `pms_task_templates` (interval kalender dan jam), `vessel_equipment`, `pms_executions`; status jatuh tempo dihitung saat dibaca (`internal/pms/due`); RH terkini lewat interface `dailyreport`. KKM memilih kategori peralatan, melihat status, dan mencatat eksekusi. Seed demo KAPAL A/B/C.
+- PMS Deck (ADR-0013): 21 kategori dan 84 pekerjaan dari import eksternal, interval kalender, checklist langsung, dan batas berikutnya dihitung saat dibaca. Data sumber tidak masuk Git.
+- Checklist PMS bulanan: scheduler tanggal 1 pukul 08:00 WIB masih membuat satu checklist per kapal per bulan dan notifikasi di dalam aplikasi (akan diganti ringkasan due di prompt terpisah). Idempotent: unik per kapal per bulan dan per penerima per bulan.
 - Admin: daftar dan detail laporan, filter, kapal belum lapor hari ini, status checklist PMS per kapal, kelola akun KKM dan penugasan kapal.
-- Audit minimal untuk akun, laporan, dan checklist PMS.
-- Seed data demo dummy.
+- Audit minimal untuk akun, laporan, checklist PMS, serta template/peralatan/eksekusi Engine.
+- Seed data demo dummy (teks template Engine hanya di satu file seed dengan `TODO(Q-8, Q-15)`).
 
 Jangan dibangun di MVP (jangan membuat tabel, endpoint, atau UI untuk ini):
 
 - Ledger RH, koreksi kantor, status RH.
-- PMS selain checklist bulanan: interval lain, interval berbasis jam, template per mesin atau per kapal, matriks, centang PMS di Daily Report, rekap kepatuhan, UI edit template.
+- Matriks lintas bulan; centang PMS di Daily Report; rekap kepatuhan; UI edit template Engine/Deck.
+- Perubahan kode job bulanan ke notifikasi ringkasan due (sudah diputuskan di ADR-0012; slice terpisah).
 - Pengingat susulan checklist PMS.
 - OVMS Purifier, Downtime, WDR.
 - Dashboard grafik dan export Excel atau PDF.
-- Foto dan object storage.
+- Foto dan object storage (kecuali yang sudah masuk slice terpisah).
 - PWA offline penuh dan antrean kirim.
 - WhatsApp dan web push.
 - Redis dan queue. Scheduler berjalan di proses worker dan memakai database.
@@ -33,6 +36,6 @@ Jangan dibangun di MVP (jangan membuat tabel, endpoint, atau UI untuk ini):
 Prinsip:
 
 - Skema dibuat cukup rapi agar fitur pasca-MVP bisa ditambah tanpa menulis ulang (mis. `user_vessels` banyak-ke-banyak, `notifications` dengan kolom jenis, item checklist PMS menyalin nama pekerjaan dari template), tetapi jangan membuat tabel atau abstraksi untuk fitur yang ditunda.
-- Aturan keras tetap berlaku: tanpa data asli BEST (data demo dan seed dummy), tanpa hapus fisik, otorisasi di server (KKM hanya kapalnya), perubahan penting masuk audit.
-- Isi template pekerjaan PMS adalah dummy sampai file asli tersedia (Q-15). Tandai `TODO(Q-15)` di seed dan jangan mengarang interval atau pekerjaan spesifik BEST.
+- Aturan keras tetap berlaku: tanpa data asli BEST di luar file seed Engine yang ditandai `TODO(Q-8, Q-15)`, tanpa hapus fisik, otorisasi di server (KKM hanya kapalnya), perubahan penting masuk audit.
+- Asumsi jatuh tempo Engine (pekan, ambang 10%, MONTHS bergulir, baseline kosong) ditulis di Q-16 sampai Q-19; tandai `TODO(Q-16..Q-19)` di konstanta due.
 - Jika sebuah permintaan menyentuh fitur di luar MVP, kerjakan versi paling sederhana yang diminta MVP dan catat sisanya di `docs/knowledge/backlog.md`. Jangan memperluas scope diam-diam.

@@ -83,6 +83,14 @@ make migrate-status
 make run-seed
 ```
 
+Import PMS Deck memakai CSV eksternal yang tidak disimpan di Git:
+
+```bash
+DECK_PMS_CSV=/secure/path/deck-pms.csv make import-deck-pms
+```
+
+Header CSV: `source_no,category_order,category,description,interval_kind,interval_value`.
+
 Akun dummy hasil seed (bukan data BEST):
 
 | Username | Password | Peran |

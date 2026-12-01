@@ -71,12 +71,23 @@ export function DailyReportFormPage() {
   const [draftHint, setDraftHint] = useState<string | null>(null);
   const [rhWarnings, setRhWarnings] = useState<string[] | null>(null);
   const draftHydrated = useRef("");
+  const rhWarnDialogRef = useRef<HTMLDialogElement>(null);
 
   const previousRH = useQuery({
     queryKey: ["daily-reports", "previous-rh", vesselId, reportDate],
     queryFn: () => fetchPreviousRH(vesselId, reportDate),
     enabled: !!me.data && !!vesselId && !!reportDate,
   });
+
+  useEffect(() => {
+    if (!rhWarnings) return;
+    const dialog = rhWarnDialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, [rhWarnings]);
+
+  function closeRhWarningDialog() {
+    rhWarnDialogRef.current?.close();
+  }
 
   useEffect(() => {
     if (me.error instanceof ApiError && me.error.code === "unauthorized") {
@@ -260,7 +271,7 @@ export function DailyReportFormPage() {
   }
 
   function confirmRHAndSubmit() {
-    setRhWarnings(null);
+    closeRhWarningDialog();
     mutation.mutate(buildPayload(true));
   }
 
@@ -282,17 +293,17 @@ export function DailyReportFormPage() {
 
   return (
     <AppChrome me={me.data} onLogout={onLogout} withCtaDock>
-      <header className="stack stack--sm">
-        <p className="t-caption t-muted">Preventive maintenance</p>
-        <h1 className="t-title-1">Laporan cek harian</h1>
-        <p className="t-subhead t-secondary">
+      <header className="daily-page-header">
+        <p>Daily Report · {reportDate}</p>
+        <h1>Laporan cek harian</h1>
+        <p>
           {existingToday
             ? "Sudah ada laporan untuk tanggal ini. Kirim ulang akan memperbarui."
-            : "Sesuai form cek harian PM: 10 bagian, status mesin, dan running hours."}
+            : "Isi kondisi kapal, checklist pemeriksaan, dan running hours."}
         </p>
       </header>
 
-      <form id="daily-report-form" className="stack stack--lg" onSubmit={onSubmit} noValidate>
+      <form id="daily-report-form" className="daily-form" onSubmit={onSubmit} noValidate>
         {formError ? (
           <p className="field__error" role="alert">
             {formError}
@@ -305,12 +316,18 @@ export function DailyReportFormPage() {
         ) : null}
 
         {draftHint ? (
-          <p className="t-footnote t-secondary" role="status">
+          <p className="daily-draft-hint" role="status">
             {draftHint}
           </p>
         ) : null}
 
-        <section className="island island--elevated stack">
+        <section className="daily-form-card daily-form-meta">
+          <div className="daily-section-heading">
+            <div>
+              <p>Informasi laporan</p>
+              <h2>Kapal dan pemeriksa</h2>
+            </div>
+          </div>
           <VesselPicker
             vessels={vessels.data?.items ?? []}
             value={vesselId}
@@ -321,60 +338,68 @@ export function DailyReportFormPage() {
               draftHydrated.current = "";
             }}
           />
-          <div className="field">
-            <label className="field__label" htmlFor="barge">
-              Nama tongkang
-            </label>
-            <input
-              id="barge"
-              className="input"
-              placeholder="mis. BG.AZAMARA 3032"
-              value={bargeName}
-              onChange={(e) => setBargeName(e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="report_date">
-              Tanggal
-            </label>
-            <input
-              id="report_date"
-              className="input"
-              type="date"
-              value={reportDate}
-              onChange={(e) => setReportDate(e.target.value)}
-              required
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="check_time">
-              Jam pengecekan
-            </label>
-            <input
-              id="check_time"
-              className="input"
-              type="time"
-              value={checkTime}
-              onChange={(e) => setCheckTime(e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="inspector">
-              Dibuat oleh (Chief Engineer / KKM)
-            </label>
-            <input
-              id="inspector"
-              className="input"
-              value={inspectorName}
-              onChange={(e) => setInspectorName(e.target.value)}
-              required
-            />
+          <div className="daily-form-grid">
+            <div className="field daily-field--wide">
+              <label className="field__label" htmlFor="barge">
+                Nama tongkang
+              </label>
+              <input
+                id="barge"
+                className="input"
+                placeholder="mis. BG.AZAMARA 3032"
+                value={bargeName}
+                onChange={(e) => setBargeName(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor="report_date">
+                Tanggal
+              </label>
+              <input
+                id="report_date"
+                className="input"
+                type="date"
+                value={reportDate}
+                onChange={(e) => setReportDate(e.target.value)}
+                required
+              />
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor="check_time">
+                Jam pengecekan
+              </label>
+              <input
+                id="check_time"
+                className="input"
+                type="time"
+                value={checkTime}
+                onChange={(e) => setCheckTime(e.target.value)}
+              />
+            </div>
+            <div className="field daily-field--wide">
+              <label className="field__label" htmlFor="inspector">
+                Pemeriksa (Chief Engineer / KKM)
+              </label>
+              <input
+                id="inspector"
+                className="input"
+                value={inspectorName}
+                onChange={(e) => setInspectorName(e.target.value)}
+                required
+              />
+            </div>
           </div>
         </section>
 
-        <section className="stack stack--sm">
-          <p className="list-header">Bagian dicek ({checklist.data?.items.length ?? 10})</p>
-          <div className="list">
+        <section className="daily-form-section">
+          <div className="daily-section-heading">
+            <div>
+              <p>Checklist</p>
+              <h2>Bagian dicek</h2>
+            </div>
+            <span>{checklist.data?.items.length ?? 10} item</span>
+          </div>
+          <div className="list daily-checklist">
             {(checklist.data?.items ?? []).map((def, idx) => {
               const item = items.find((i) => i.code === def.code) ?? {
                 code: def.code,
@@ -383,9 +408,9 @@ export function DailyReportFormPage() {
               };
               return (
                 <div key={def.code} className="list__row list__row--stack">
-                  <div className="stack stack--sm">
-                    <span className="t-caption t-muted">No. {idx + 1}</span>
-                    <span className="list__title">{def.label}</span>
+                  <div className="daily-check-title">
+                    <span className="daily-check-title__number t-num">{String(idx + 1).padStart(2, "0")}</span>
+                    <span>{def.label}</span>
                   </div>
                   <div className="segmented" role="group" aria-label={def.label}>
                     <label>
@@ -429,8 +454,13 @@ export function DailyReportFormPage() {
           </div>
         </section>
 
-        <section className="island stack">
-          <p className="t-caption t-muted">Kondisi operasional</p>
+        <section className="daily-form-card daily-form-section">
+          <div className="daily-section-heading">
+            <div>
+              <p>Status kapal</p>
+              <h2>Kondisi operasional</h2>
+            </div>
+          </div>
           {(
             [
               ["status_me", "Kondisi ME bisa dioperasikan", statusMe, setStatusMe],
@@ -491,8 +521,13 @@ export function DailyReportFormPage() {
           </div>
         </section>
 
-        <section className="island stack">
-          <p className="t-caption t-muted">Running hours (opsional)</p>
+        <section className="daily-form-card daily-form-section">
+          <div className="daily-section-heading">
+            <div>
+              <p>Opsional</p>
+              <h2>Running hours</h2>
+            </div>
+          </div>
           {previousRH.data?.previous ? (
             <p className="t-footnote t-secondary">
               Acuan {previousRH.data.previous.report_date}: ME/P {previousRH.data.previous.rh_me_p ?? "-"} · ME/S{" "}
@@ -502,7 +537,7 @@ export function DailyReportFormPage() {
           ) : (
             <p className="t-footnote t-secondary">Belum ada RH sebelumnya untuk kapal ini.</p>
           )}
-          <div className="row row--wrap">
+          <div className="daily-rh-grid">
             {(
               [
                 ["rh_me_p", "ME/P", rhMeP, setRhMeP],
@@ -511,7 +546,7 @@ export function DailyReportFormPage() {
                 ["rh_ae_s", "AE/S", rhAeS, setRhAeS],
               ] as const
             ).map(([id, label, value, setValue]) => (
-              <div key={id} className="field" style={{ flex: "1 1 6rem", minWidth: "6rem" }}>
+              <div key={id} className="field">
                 <label className="field__label" htmlFor={id}>
                   {label}
                 </label>
@@ -525,32 +560,44 @@ export function DailyReportFormPage() {
               </div>
             ))}
           </div>
-          {rhWarnings ? (
-            <div className="banner island--elevated" role="alertdialog" aria-labelledby="rh-warn-title">
-              <span className="banner__dot" aria-hidden="true" />
-              <div className="stack stack--sm" style={{ flex: 1 }}>
-                <p className="banner__title" id="rh-warn-title">
-                  Running hours perlu konfirmasi
-                </p>
-                <ul className="t-body t-secondary" style={{ margin: 0, paddingLeft: "1.1rem" }}>
-                  {rhWarnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-                <div className="row row--wrap">
-                  <button type="button" className="btn btn--tinted" onClick={confirmRHAndSubmit} disabled={mutation.isPending}>
-                    Tetap kirim
-                  </button>
-                  <button type="button" className="btn btn--plain" onClick={() => setRhWarnings(null)}>
-                    Perbaiki dulu
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
         </section>
 
       </form>
+
+      <dialog
+        ref={rhWarnDialogRef}
+        className="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="rh-warn-title"
+        onClose={() => setRhWarnings(null)}
+        onCancel={(e) => {
+          e.preventDefault();
+          closeRhWarningDialog();
+        }}
+      >
+        <div className="modal__header">
+          <span className="banner__dot" aria-hidden="true" />
+          <p className="banner__title" id="rh-warn-title">
+            Running hours perlu konfirmasi
+          </p>
+        </div>
+        <div className="modal__body">
+          <ul className="daily-warning-list">
+            {(rhWarnings ?? []).map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="modal__actions">
+          <button type="button" className="btn btn--tinted" onClick={confirmRHAndSubmit} disabled={mutation.isPending}>
+            Tetap kirim
+          </button>
+          <button type="button" className="btn btn--plain" onClick={closeRhWarningDialog}>
+            Perbaiki dulu
+          </button>
+        </div>
+      </dialog>
 
       <div className="cta-dock">
         <button type="submit" form="daily-report-form" className="btn" disabled={mutation.isPending}>

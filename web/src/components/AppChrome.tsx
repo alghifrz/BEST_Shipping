@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { Principal } from "../api/auth";
 import { fetchUnreadCount } from "../api/pms";
+import { Breadcrumbs } from "./Breadcrumbs";
 
 type Props = {
   me: Principal;
@@ -15,8 +16,8 @@ type Props = {
 const tabs = [
   { to: "/", label: "Beranda", end: true, icon: IconHome },
   { to: "/laporan", label: "Laporan", icon: IconClipboard },
-  { to: "/riwayat", label: "Riwayat", icon: IconClock },
   { to: "/pms", label: "PMS", icon: IconShip },
+  { to: "/riwayat", label: "Riwayat", icon: IconClock },
 ] as const;
 
 function IconHome() {
@@ -130,7 +131,10 @@ export function AppChrome({ me, onLogout, children, withCtaDock = false }: Props
             </button>
           </div>
         </header>
-        <main className={`container page page-enter stack stack--lg${pad}`}>{children}</main>
+        <main className={`container page page-enter stack stack--lg${pad}`}>
+          <Breadcrumbs />
+          {children}
+        </main>
       </>
     );
   }
@@ -149,10 +153,10 @@ export function AppChrome({ me, onLogout, children, withCtaDock = false }: Props
             className="dynamic-island__hit"
             aria-expanded={islandOpen}
             aria-controls="kkm-island-panel"
-            aria-label="Menu akun BEST"
             onClick={() => setIslandOpen((v) => !v)}
           >
-            <span className="dynamic-island__mark" aria-hidden="true">
+            <span className="sr-only">Menu akun.</span>
+            <span className="dynamic-island__mark">
               B
             </span>
             <span className="dynamic-island__label">BEST</span>
@@ -191,7 +195,10 @@ export function AppChrome({ me, onLogout, children, withCtaDock = false }: Props
         </div>
       </header>
 
-      <main className={`container page page-enter stack stack--lg kkm-main${pad}`}>{children}</main>
+      <main className={`container page page-enter stack stack--lg kkm-main${pad}`}>
+        <Breadcrumbs />
+        {children}
+      </main>
 
       <nav className="tabbar" aria-label="Navigasi KKM">
         {tabs.map((tab) => {

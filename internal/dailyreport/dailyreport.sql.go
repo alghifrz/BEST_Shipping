@@ -180,6 +180,41 @@ func (q *Queries) GetDailyReportPhoto(ctx context.Context, id string) (DailyRepo
 	return i, err
 }
 
+const getLatestDailyRH = `-- name: GetLatestDailyRH :one
+SELECT report_date, rh_me_p, rh_me_s, rh_ae_1, rh_ae_2, rh_ae_3
+FROM daily_reports
+WHERE vessel_id = $1
+  AND (
+    rh_me_p IS NOT NULL OR rh_me_s IS NOT NULL
+    OR rh_ae_1 IS NOT NULL OR rh_ae_2 IS NOT NULL OR rh_ae_3 IS NOT NULL
+  )
+ORDER BY report_date DESC
+LIMIT 1
+`
+
+type GetLatestDailyRHRow struct {
+	ReportDate time.Time
+	RhMeP      sql.NullString
+	RhMeS      sql.NullString
+	RhAe1      sql.NullString
+	RhAe2      sql.NullString
+	RhAe3      sql.NullString
+}
+
+func (q *Queries) GetLatestDailyRH(ctx context.Context, vesselID string) (GetLatestDailyRHRow, error) {
+	row := q.db.QueryRowContext(ctx, getLatestDailyRH, vesselID)
+	var i GetLatestDailyRHRow
+	err := row.Scan(
+		&i.ReportDate,
+		&i.RhMeP,
+		&i.RhMeS,
+		&i.RhAe1,
+		&i.RhAe2,
+		&i.RhAe3,
+	)
+	return i, err
+}
+
 const getPreviousDailyRH = `-- name: GetPreviousDailyRH :one
 SELECT report_date, rh_me_p, rh_me_s, rh_ae_1, rh_ae_2, rh_ae_3
 FROM daily_reports

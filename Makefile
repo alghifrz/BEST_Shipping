@@ -4,7 +4,7 @@ include .env
 export
 endif
 
-.PHONY: up down test lint run-server run-worker run-seed migrate migrate-up migrate-down migrate-status sqlc web-dev
+.PHONY: up down test lint run-server run-worker run-seed import-deck-pms migrate migrate-up migrate-down migrate-status sqlc web-dev
 
 up:
 	docker compose up -d
@@ -33,6 +33,13 @@ run-worker:
 
 run-seed:
 	go run ./cmd/seed
+
+import-deck-pms:
+	@if [ -z "$$DECK_PMS_CSV" ]; then \
+		echo "DECK_PMS_CSV is required"; \
+		exit 1; \
+	fi
+	go run ./cmd/import-deck-pms -file "$$DECK_PMS_CSV"
 
 migrate: migrate-up
 

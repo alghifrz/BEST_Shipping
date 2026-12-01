@@ -28,6 +28,12 @@ func Register(r chi.Router, authSvc *auth.Service, deps Deps) {
 		pr.Get("/recap", h.recap)
 		pr.Get("/recap/export", h.recapExport)
 		pr.Post("/generate", h.generate) // admin: trigger for current/ given period (demo)
+		pr.Get("/engine", h.engineOverview)
+		pr.Post("/engine/executions", h.completeEngineTask)
+		pr.Put("/engine/categories/{id}", h.saveEngineCategory)
+		pr.Get("/deck", h.deckOverview)
+		pr.Post("/deck/executions", h.completeDeckTask)
+		pr.Put("/deck/categories/{id}", h.saveDeckCategory)
 	})
 	r.Route("/api/notifications", func(nr chi.Router) {
 		nr.Use(auth.RequireAuth(authSvc))
@@ -37,6 +43,316 @@ func Register(r chi.Router, authSvc *auth.Service, deps Deps) {
 	})
 	r.With(auth.RequireAuth(authSvc)).Get("/api/admin/vessels/{vesselID}/pms-tasks", h.getVesselPMSTasks)
 	r.With(auth.RequireAuth(authSvc)).Put("/api/admin/vessels/{vesselID}/pms-tasks", h.saveVesselPMSTasks)
+	r.With(auth.RequireAuth(authSvc)).Get("/api/admin/pms/templates", h.adminPMSTemplates)
+	r.With(auth.RequireAuth(authSvc)).Post("/api/admin/pms/categories", h.adminCreatePMSCategory)
+	r.With(auth.RequireAuth(authSvc)).Patch("/api/admin/pms/categories/{id}", h.adminUpdatePMSCategory)
+	r.With(auth.RequireAuth(authSvc)).Post("/api/admin/pms/templates", h.adminCreatePMSTask)
+	r.With(auth.RequireAuth(authSvc)).Patch("/api/admin/pms/templates/{id}", h.adminUpdatePMSTask)
+	r.With(auth.RequireAuth(authSvc)).Delete("/api/admin/pms/templates/{id}", h.adminDeletePMSTask)
+	r.With(auth.RequireAuth(authSvc)).Post("/api/admin/pms/templates/{id}/move", h.adminMovePMSTask)
+	r.With(auth.RequireAuth(authSvc)).Get("/api/admin/pms/vessels/{vesselID}/assignment", h.adminVesselPMSAssignment)
+	r.With(auth.RequireAuth(authSvc)).Put("/api/admin/pms/vessels/{vesselID}/deck-categories/{equipmentTypeID}", h.adminSetVesselDeckCategory)
+	r.With(auth.RequireAuth(authSvc)).Put("/api/admin/pms/vessel-equipment/{id}/active", h.adminSetVesselEngineSlot)
+	r.With(auth.RequireAuth(authSvc)).Post("/api/admin/pms/vessels/{vesselID}/seed-engine", h.adminSeedVesselEngine)
+	r.With(auth.RequireAuth(authSvc)).Get("/api/admin/pms/vessels/{vesselID}/tracking", h.adminVesselPMSTracking)
+}
+
+func (h handlers) adminVesselPMSTracking(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	q := r.URL.Query()
+	out, err := h.svc.VesselPMSTrackingAdmin(
+		r.Context(),
+		actor,
+		chi.URLParam(r, "vesselID"),
+		q.Get("from"),
+		q.Get("to"),
+		q.Get("department"),
+	)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) saveEngineCategory(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var input SaveCategoryInput
+	if !httpx.DecodeJSON(w, r, &input) {
+		return
+	}
+	if err := h.svc.SaveCategoryChecklist(r.Context(), actor, chi.URLParam(r, "id"), DeptEngine, input); err != nil {
+		writeErr(w, err)
+		return
+	}
+	out, err := h.svc.EngineOverview(r.Context(), actor, "")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) saveDeckCategory(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var input SaveCategoryInput
+	if !httpx.DecodeJSON(w, r, &input) {
+		return
+	}
+	if err := h.svc.SaveCategoryChecklist(r.Context(), actor, chi.URLParam(r, "id"), DeptDeck, input); err != nil {
+		writeErr(w, err)
+		return
+	}
+	out, err := h.svc.DeckOverview(r.Context(), actor, "")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) deckOverview(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	out, err := h.svc.DeckOverview(r.Context(), actor, r.URL.Query().Get("vessel_id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) completeDeckTask(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var input CompleteDeckTaskInput
+	if !httpx.DecodeJSON(w, r, &input) {
+		return
+	}
+	out, err := h.svc.CompleteDeckTask(r.Context(), actor, input)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, out)
+}
+
+func (h handlers) adminCreatePMSCategory(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body CreatePMSCategoryInput
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.CreatePMSCategory(r.Context(), actor, body)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminUpdatePMSCategory(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body UpdatePMSCategoryInput
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.UpdatePMSCategory(r.Context(), actor, chi.URLParam(r, "id"), body)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminCreatePMSTask(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body SavePMSTaskTemplateInput
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.CreatePMSTaskTemplate(r.Context(), actor, body)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminUpdatePMSTask(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body UpdatePMSTaskTemplateInput
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.UpdatePMSTaskTemplate(r.Context(), actor, chi.URLParam(r, "id"), body)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminDeletePMSTask(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	out, err := h.svc.DeletePMSTaskTemplate(r.Context(), actor, chi.URLParam(r, "id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminMovePMSTask(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body struct {
+		Direction int `json:"direction"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.MovePMSTaskTemplate(r.Context(), actor, chi.URLParam(r, "id"), body.Direction)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminVesselPMSAssignment(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	dept := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("department")))
+	if dept == "" {
+		dept = DeptDeck
+	}
+	out, err := h.svc.VesselPMSAssignmentAdmin(r.Context(), actor, chi.URLParam(r, "vesselID"), dept)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminSetVesselDeckCategory(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.SetVesselDeckCategory(r.Context(), actor, chi.URLParam(r, "vesselID"), chi.URLParam(r, "equipmentTypeID"), body.Enabled)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminSetVesselEngineSlot(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.SetVesselEngineSlot(r.Context(), actor, chi.URLParam(r, "id"), body.Enabled)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminSeedVesselEngine(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body struct {
+		Ae3Active bool `json:"ae3_active"`
+	}
+	_ = httpx.DecodeJSON(w, r, &body)
+	out, err := h.svc.SeedVesselEngineAdmin(r.Context(), actor, chi.URLParam(r, "vesselID"), body.Ae3Active)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminPMSTemplates(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	dept := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("department")))
+	if dept == "" {
+		dept = DeptEngine
+	}
+	out, err := h.svc.TemplateCatalogAdmin(r.Context(), actor, dept)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (h handlers) getVesselPMSTasks(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +406,38 @@ func (h handlers) list(w http.ResponseWriter, r *http.Request) {
 		"period": normalizePeriodOrCurrent(r.URL.Query().Get("period")),
 		"items":  rows,
 	})
+}
+
+func (h handlers) engineOverview(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	out, err := h.svc.EngineOverview(r.Context(), actor, r.URL.Query().Get("vessel_id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) completeEngineTask(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var in CompleteEngineTaskInput
+	if !httpx.DecodeJSON(w, r, &in) {
+		return
+	}
+	out, err := h.svc.CompleteEngineTask(r.Context(), actor, in)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, out)
 }
 
 func (h handlers) listMine(w http.ResponseWriter, r *http.Request) {

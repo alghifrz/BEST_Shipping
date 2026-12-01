@@ -39,16 +39,16 @@ Diringkas dari brief BEST, Bab 4. Prioritas: Wajib (harus ada saat go-live), Seb
 
 ## 4.4 PMS Engine dan Deck
 
-| ID | Kebutuhan | Prioritas |
-| --- | --- | --- |
-| PM-1 | Semua interval. Engine: harian, mingguan, bulanan, 2 bulanan, 250/500/750/1000/1600 jam. Deck: harian, mingguan, 2 mingguan, bulanan, 3 bulanan, 6 bulanan, tahunan. | Wajib |
-| PM-2 | Jatuh tempo dihitung otomatis dari tanggal perawatan terakhir (kalender) atau RH saat perawatan terakhir (jam). | Wajib |
-| PM-3 | Centang di Daily Report otomatis tercatat selesai di PMS (tanggal, pelaksana, RH saat itu). | Wajib |
-| PM-4 | Tampilan matriks PMS per kapal per bulan menyerupai Excel (baris pekerjaan, kolom tanggal, tanda V), bisa dicetak. | Sebaiknya |
-| PM-5 | Status otomatis Normal / Segera jatuh tempo / Overdue; ambang "segera" dapat diatur. | Wajib |
-| PM-6 | Admin kantor mencatat perawatan di luar Daily Report dengan bukti foto. | Sebaiknya |
-| PM-7 | Gearbox, steering gear, pompa, purifier MDO, oil water separator, winch jangkar ikut template yang sama. | Wajib |
-| PM-8 | Rekap kepatuhan PMS per kapal, per PIC, per departemen (Engine vs Deck). | Wajib |
+| ID | Kebutuhan | Prioritas | MVP |
+| --- | --- | --- | --- |
+| PM-1 | Semua interval. Engine: harian, mingguan, bulanan, 2 bulanan, 250/500/750/1000/1600 jam. Deck: harian, mingguan, 2 mingguan, bulanan, 3 bulanan, 6 bulanan, tahunan. | Wajib | Engine saja (ADR-0012); Deck ditunda |
+| PM-2 | Jatuh tempo dihitung otomatis dari tanggal perawatan terakhir (kalender) atau RH saat perawatan terakhir (jam). | Wajib | Ya (due on read) |
+| PM-3 | Centang di Daily Report otomatis tercatat selesai di PMS (tanggal, pelaksana, RH saat itu). | Wajib | Ditunda |
+| PM-4 | Tampilan matriks PMS per kapal per bulan menyerupai Excel (baris pekerjaan, kolom tanggal, tanda V), bisa dicetak. | Sebaiknya | Ditunda |
+| PM-5 | Status otomatis Normal / Segera jatuh tempo / Overdue; ambang "segera" dapat diatur. | Wajib | Ya (status Engine: SELESAI / BELUM / SEGERA / LEWAT / RH_BELUM_ADA / BELUM_ADA_BASELINE; ambang 10% = Q-17) |
+| PM-6 | Admin kantor mencatat perawatan di luar Daily Report dengan bukti foto. | Sebaiknya | Ditunda (eksekusi tanpa foto/UI di slice data) |
+| PM-7 | Gearbox, steering gear, pompa, purifier MDO, oil water separator, winch jangkar ikut template yang sama. | Wajib | Ya untuk Engine (jenis PUMP mencakup purifier/winch di seed); Deck ditunda |
+| PM-8 | Rekap kepatuhan PMS per kapal, per PIC, per departemen (Engine vs Deck). | Wajib | Ditunda |
 
 ## 4.5 OVMS Purifier
 

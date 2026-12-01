@@ -17,11 +17,11 @@ import (
 )
 
 const (
-	StatusCreated   = "created"
-	StatusPartial   = "partial"
-	StatusSubmitted = "submitted"
-	ItemPending     = "pending"
-	ItemDone        = "done"
+	StatusCreated          = "created"
+	StatusPartial          = "partial"
+	StatusSubmitted        = "submitted"
+	ItemPending            = "pending"
+	ItemDone               = "done"
 	NotifyKindPMS          = "pms_monthly"
 	NotifyKindReminder     = "pms_reminder"
 	NotifyKindDailyMissing = "daily_missing"
@@ -35,6 +35,7 @@ var (
 
 type Service struct {
 	db *sql.DB
+	rh CurrentRHReader
 }
 
 func NewService(db *sql.DB) *Service { return &Service{db: db} }
@@ -72,115 +73,14 @@ type GenerateResult struct {
 	Notifications    int    `json:"notifications"`
 }
 
-// GenerateMonthly creates Engine + Deck checklists per active KKM vessel (and one notification each).
-// Idempotent via unique (vessel, period, department).
+// GenerateMonthly is retained for compatibility. Equipment-based PMS replaced
+// the legacy monthly checklist, so this no longer creates new rows.
 func (s *Service) GenerateMonthly(ctx context.Context, period string) (GenerateResult, error) {
 	period, err := normalizePeriod(period)
 	if err != nil {
 		return GenerateResult{}, err
 	}
-	q, err := s.q(s.db)
-	if err != nil {
-		return GenerateResult{}, err
-	}
-	assignments, err := q.ListActiveKKMVesselAssignments(ctx)
-	if err != nil {
-		return GenerateResult{}, err
-	}
-
-	out := GenerateResult{Period: period}
-	departments := []string{DeptEngine, DeptDeck}
-
-	for _, a := range assignments {
-		if err := s.EnsureVesselPMSTasks(ctx, a.VesselID); err != nil {
-			return GenerateResult{}, err
-		}
-		for _, dept := range departments {
-			deptTasks, err := s.activeTasksForVesselDept(ctx, a.VesselID, dept)
-			if err != nil {
-				return GenerateResult{}, err
-			}
-			if len(deptTasks) == 0 {
-				continue
-			}
-			err = platformdb.WithTx(ctx, s.db, func(tx *sql.Tx) error {
-				tq, err := s.q(tx)
-				if err != nil {
-					return err
-				}
-				row, err := tq.InsertChecklist(ctx, InsertChecklistParams{
-					VesselID: a.VesselID, Period: period, Department: dept,
-				})
-				created := err == nil
-				var checklistID, status string
-				if errors.Is(err, sql.ErrNoRows) {
-					existing, gerr := tq.GetChecklistByVesselPeriodDept(ctx, GetChecklistByVesselPeriodDeptParams{
-						VesselID: a.VesselID, Period: period, Department: dept,
-					})
-					if gerr != nil {
-						return gerr
-					}
-					checklistID = existing.ID
-					status = existing.Status
-				} else if err != nil {
-					return err
-				} else {
-					checklistID = row.ID
-					status = row.Status
-				}
-				if created {
-					out.ChecklistsUpsert++
-					_ = audit.Record(ctx, tx, audit.Entry{
-						ActorLabel: "scheduler",
-						Action:     "pms_checklist.create",
-						EntityType: "pms_checklist",
-						EntityID:   checklistID,
-						NewValue: mustJSON(map[string]any{
-							"vessel_id": a.VesselID, "period": period, "department": dept,
-						}),
-						Source: "worker",
-					})
-				}
-				if status != StatusSubmitted {
-					if err := tq.DeleteInactiveChecklistItems(ctx, checklistID); err != nil {
-						return err
-					}
-					for _, tmpl := range deptTasks {
-						if _, err := tq.InsertChecklistItem(ctx, InsertChecklistItemParams{
-							ChecklistID:  checklistID,
-							TemplateCode: tmpl.Code,
-							Title:        tmpl.Title,
-							SortOrder:    tmpl.Order,
-						}); err != nil && !errors.Is(err, sql.ErrNoRows) {
-							return err
-						}
-					}
-				}
-
-				title := fmt.Sprintf("Checklist PMS %s · %s", DepartmentLabel(dept), period)
-				body := fmt.Sprintf(
-					"Isi checklist PMS %s untuk %s (periode %s).",
-					DepartmentLabel(dept), a.VesselName, period,
-				)
-				if _, err := tq.UpsertPMSNotification(ctx, UpsertPMSNotificationParams{
-					RecipientUserID: a.UserID,
-					Title:           title,
-					Body:            body,
-					Period:          period,
-					Department:      dept,
-					RefID:           &checklistID,
-				}); err != nil {
-					return err
-				}
-				out.Notifications++
-				return nil
-			})
-			if err != nil {
-				return out, err
-			}
-		}
-	}
-	return out, nil
+	return GenerateResult{Period: period}, nil
 }
 
 type ItemInput struct {
@@ -361,6 +261,9 @@ func (s *Service) ListMine(ctx context.Context, actor auth.Principal, limit int3
 			return nil, err
 		}
 		for _, r := range rows {
+			if r.Department != DeptDeck {
+				continue
+			}
 			out = append(out, ChecklistSummary{
 				ID: r.ID, VesselID: r.VesselID, VesselName: r.VesselName,
 				Period: r.Period, Department: r.Department, Status: r.Status,
@@ -585,41 +488,11 @@ func (s *Service) Submit(ctx context.Context, actor auth.Principal, id string, i
 	return s.GetChecklist(ctx, actor, id)
 }
 
-// EnsureReminders upserts in-app reminders for unfinished PMS checklists and missing daily reports.
+// EnsureReminders keeps the Daily Report reminder. Equipment-based PMS no longer
+// uses reminders from the legacy monthly checklist.
 func (s *Service) EnsureReminders(ctx context.Context, actor auth.Principal) error {
 	if actor.Role != auth.RoleKKM || len(actor.VesselIDs) == 0 {
 		return nil
-	}
-	q, err := s.q(s.db)
-	if err != nil {
-		return err
-	}
-	period := CurrentPeriod()
-	for _, vesselID := range actor.VesselIDs {
-		open, err := q.ListOpenChecklistsByVesselPeriod(ctx, ListOpenChecklistsByVesselPeriodParams{
-			VesselID: vesselID, Period: period,
-		})
-		if err != nil {
-			return err
-		}
-		for _, c := range open {
-			title := fmt.Sprintf("Pengingat PMS %s · %s", DepartmentLabel(c.Department), period)
-			body := fmt.Sprintf(
-				"Checklist %s untuk %s belum selesai. Lanjutkan pengisian.",
-				DepartmentLabel(c.Department), c.VesselName,
-			)
-			id := c.ID
-			if _, err := q.UpsertPMSReminder(ctx, UpsertPMSReminderParams{
-				RecipientUserID: actor.UserID,
-				Title:           title,
-				Body:            body,
-				Period:          period,
-				Department:      c.Department,
-				RefID:           &id,
-			}); err != nil {
-				return err
-			}
-		}
 	}
 	return s.EnsureDailyMissingReminders(ctx, actor)
 }
@@ -702,6 +575,9 @@ func (s *Service) ListNotifications(ctx context.Context, actor auth.Principal, l
 	}
 	out := make([]NotificationDTO, 0, len(rows))
 	for _, n := range rows {
+		if legacyChecklistNotification(n) {
+			continue
+		}
 		out = append(out, NotificationDTO{
 			ID: n.ID, Kind: n.Kind, Title: n.Title, Body: n.Body, Period: n.Period,
 			RefType: n.RefType, RefID: n.RefID, IsRead: n.IsRead, CreatedAt: n.CreatedAt,
@@ -734,7 +610,24 @@ func (s *Service) UnreadCount(ctx context.Context, actor auth.Principal) (int32,
 	if err != nil {
 		return 0, err
 	}
-	return q.CountUnreadNotifications(ctx, actor.UserID)
+	rows, err := q.ListNotificationsByUser(ctx, ListNotificationsByUserParams{
+		RecipientUserID: actor.UserID,
+		Limit:           1000,
+	})
+	if err != nil {
+		return 0, err
+	}
+	var count int32
+	for _, row := range rows {
+		if !row.IsRead && !legacyChecklistNotification(row) {
+			count++
+		}
+	}
+	return count, nil
+}
+
+func legacyChecklistNotification(notification Notification) bool {
+	return notification.Kind == NotifyKindPMS || notification.Kind == NotifyKindReminder
 }
 
 func toDetail(row GetChecklistByIDRow, items []PmsChecklistItem) ChecklistDetail {

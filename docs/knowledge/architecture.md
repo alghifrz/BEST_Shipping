@@ -101,7 +101,7 @@ Bulan yang ditutup terkunci. Perubahan hanya oleh admin sistem dengan alasan waj
 
 ### Notifikasi lewat worker terjadwal
 
-MVP: notifikasi di dalam aplikasi untuk checklist PMS bulanan. Target: pengingat laporan belum masuk, PMS overdue, dan flag purifier; kanal utama WhatsApp (menunggu keputusan budget), web push sebagai cadangan (DR-8).
+MVP: notifikasi di dalam aplikasi untuk laporan harian. PMS Engine dan Deck memakai status due yang dihitung saat dibaca. Target: pengingat PMS overdue dan flag purifier; kanal utama WhatsApp (menunggu keputusan budget), web push sebagai cadangan (DR-8).
 
 ## Peran dan akses
 

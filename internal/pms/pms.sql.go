@@ -11,6 +11,89 @@ import (
 	"time"
 )
 
+const activateVesselEquipment = `-- name: ActivateVesselEquipment :one
+UPDATE vessel_equipment
+SET is_active = true, updated_at = now()
+WHERE id = $1
+RETURNING id, vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id, created_at, updated_at
+`
+
+func (q *Queries) ActivateVesselEquipment(ctx context.Context, id string) (VesselEquipment, error) {
+	row := q.db.QueryRowContext(ctx, activateVesselEquipment, id)
+	var i VesselEquipment
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.EquipmentTypeID,
+		&i.Label,
+		&i.Position,
+		&i.IsActive,
+		&i.RhSourceEquipmentID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const countActiveEngineTaskTemplatesByTypeCode = `-- name: CountActiveEngineTaskTemplatesByTypeCode :many
+SELECT et.code AS equipment_type_code,
+       COUNT(*) FILTER (WHERE NOT t.is_advisory)::int AS task_count,
+       COUNT(*) FILTER (WHERE t.is_advisory)::int AS advisory_count
+FROM pms_equipment_types et
+LEFT JOIN pms_task_templates t
+  ON t.equipment_type_id = et.id AND t.is_active = true
+GROUP BY et.code
+ORDER BY et.code
+`
+
+type CountActiveEngineTaskTemplatesByTypeCodeRow struct {
+	EquipmentTypeCode string
+	TaskCount         int32
+	AdvisoryCount     int32
+}
+
+func (q *Queries) CountActiveEngineTaskTemplatesByTypeCode(ctx context.Context) ([]CountActiveEngineTaskTemplatesByTypeCodeRow, error) {
+	rows, err := q.db.QueryContext(ctx, countActiveEngineTaskTemplatesByTypeCode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountActiveEngineTaskTemplatesByTypeCodeRow
+	for rows.Next() {
+		var i CountActiveEngineTaskTemplatesByTypeCodeRow
+		if err := rows.Scan(&i.EquipmentTypeCode, &i.TaskCount, &i.AdvisoryCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countActiveNonAdvisoryTasksForVessel = `-- name: CountActiveNonAdvisoryTasksForVessel :one
+SELECT COUNT(*)::int
+FROM vessel_equipment ve
+JOIN pms_task_templates t ON t.equipment_type_id = ve.equipment_type_id
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND ve.is_active = true
+  AND t.is_active = true
+  AND t.is_advisory = false
+  AND et.department = 'engine'
+`
+
+func (q *Queries) CountActiveNonAdvisoryTasksForVessel(ctx context.Context, vesselID string) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countActiveNonAdvisoryTasksForVessel, vesselID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countUnreadNotifications = `-- name: CountUnreadNotifications :one
 SELECT COUNT(*)::int
 FROM notifications
@@ -19,6 +102,21 @@ WHERE recipient_user_id = $1 AND is_read = false
 
 func (q *Queries) CountUnreadNotifications(ctx context.Context, recipientUserID string) (int32, error) {
 	row := q.db.QueryRowContext(ctx, countUnreadNotifications, recipientUserID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countVesselEquipment = `-- name: CountVesselEquipment :one
+SELECT COUNT(*)::int
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'engine'
+`
+
+func (q *Queries) CountVesselEquipment(ctx context.Context, vesselID string) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countVesselEquipment, vesselID)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -57,7 +155,7 @@ func (q *Queries) DailyReportExistsOnDate(ctx context.Context, arg DailyReportEx
 }
 
 const deactivateAllTaskTemplates = `-- name: DeactivateAllTaskTemplates :exec
-UPDATE pms_task_templates
+UPDATE pms_monthly_task_templates
 SET is_active = false, updated_at = now()
 WHERE is_active = true
 `
@@ -65,6 +163,95 @@ WHERE is_active = true
 func (q *Queries) DeactivateAllTaskTemplates(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, deactivateAllTaskTemplates)
 	return err
+}
+
+const deactivateDeckTaskTemplates = `-- name: DeactivateDeckTaskTemplates :exec
+UPDATE pms_task_templates t
+SET is_active = false, updated_at = now()
+FROM pms_equipment_types et
+WHERE et.id = t.equipment_type_id
+  AND et.department = 'deck'
+  AND t.is_active = true
+`
+
+func (q *Queries) DeactivateDeckTaskTemplates(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deactivateDeckTaskTemplates)
+	return err
+}
+
+const deactivateDeckVesselEquipment = `-- name: DeactivateDeckVesselEquipment :exec
+UPDATE vessel_equipment ve
+SET is_active = false, updated_at = now()
+FROM pms_equipment_types et
+WHERE et.id = ve.equipment_type_id
+  AND et.department = 'deck'
+  AND ve.is_active = true
+`
+
+func (q *Queries) DeactivateDeckVesselEquipment(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deactivateDeckVesselEquipment)
+	return err
+}
+
+const deactivateEngineTaskTemplatesByType = `-- name: DeactivateEngineTaskTemplatesByType :exec
+UPDATE pms_task_templates
+SET is_active = false, updated_at = now()
+WHERE equipment_type_id = $1 AND is_active = true
+`
+
+func (q *Queries) DeactivateEngineTaskTemplatesByType(ctx context.Context, equipmentTypeID string) error {
+	_, err := q.db.ExecContext(ctx, deactivateEngineTaskTemplatesByType, equipmentTypeID)
+	return err
+}
+
+const deactivatePMSTaskTemplate = `-- name: DeactivatePMSTaskTemplate :one
+UPDATE pms_task_templates
+SET is_active = false, updated_at = now()
+WHERE id = $1
+RETURNING id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+`
+
+func (q *Queries) DeactivatePMSTaskTemplate(ctx context.Context, id string) (PmsTaskTemplate, error) {
+	row := q.db.QueryRowContext(ctx, deactivatePMSTaskTemplate, id)
+	var i PmsTaskTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentTypeID,
+		&i.Title,
+		&i.IntervalKind,
+		&i.IntervalValue,
+		&i.SortOrder,
+		&i.IsAdvisory,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Code,
+	)
+	return i, err
+}
+
+const deactivateVesselEquipment = `-- name: DeactivateVesselEquipment :one
+UPDATE vessel_equipment
+SET is_active = false, updated_at = now()
+WHERE id = $1
+RETURNING id, vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id, created_at, updated_at
+`
+
+func (q *Queries) DeactivateVesselEquipment(ctx context.Context, id string) (VesselEquipment, error) {
+	row := q.db.QueryRowContext(ctx, deactivateVesselEquipment, id)
+	var i VesselEquipment
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.EquipmentTypeID,
+		&i.Label,
+		&i.Position,
+		&i.IsActive,
+		&i.RhSourceEquipmentID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const deleteInactiveChecklistItems = `-- name: DeleteInactiveChecklistItems :exec
@@ -188,6 +375,101 @@ func (q *Queries) GetChecklistByVesselPeriodDept(ctx context.Context, arg GetChe
 	return i, err
 }
 
+const getEngineTaskTemplateByID = `-- name: GetEngineTaskTemplateByID :one
+SELECT id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+FROM pms_task_templates
+WHERE id = $1
+`
+
+func (q *Queries) GetEngineTaskTemplateByID(ctx context.Context, id string) (PmsTaskTemplate, error) {
+	row := q.db.QueryRowContext(ctx, getEngineTaskTemplateByID, id)
+	var i PmsTaskTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentTypeID,
+		&i.Title,
+		&i.IntervalKind,
+		&i.IntervalValue,
+		&i.SortOrder,
+		&i.IsAdvisory,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Code,
+	)
+	return i, err
+}
+
+const getEquipmentTypeByCode = `-- name: GetEquipmentTypeByCode :one
+SELECT id, code, name, created_at, department
+FROM pms_equipment_types
+WHERE code = $1
+`
+
+func (q *Queries) GetEquipmentTypeByCode(ctx context.Context, code string) (PmsEquipmentType, error) {
+	row := q.db.QueryRowContext(ctx, getEquipmentTypeByCode, code)
+	var i PmsEquipmentType
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.CreatedAt,
+		&i.Department,
+	)
+	return i, err
+}
+
+const getEquipmentTypeByID = `-- name: GetEquipmentTypeByID :one
+SELECT id, code, name, created_at, department
+FROM pms_equipment_types
+WHERE id = $1
+`
+
+func (q *Queries) GetEquipmentTypeByID(ctx context.Context, id string) (PmsEquipmentType, error) {
+	row := q.db.QueryRowContext(ctx, getEquipmentTypeByID, id)
+	var i PmsEquipmentType
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.CreatedAt,
+		&i.Department,
+	)
+	return i, err
+}
+
+const getLatestActiveExecution = `-- name: GetLatestActiveExecution :one
+SELECT id, vessel_equipment_id, task_template_id, done_on, rh_at_done, note, done_by_user_id, created_at, voided_at
+FROM pms_executions
+WHERE vessel_equipment_id = $1
+  AND task_template_id = $2
+  AND voided_at IS NULL
+ORDER BY done_on DESC, created_at DESC
+LIMIT 1
+`
+
+type GetLatestActiveExecutionParams struct {
+	VesselEquipmentID string
+	TaskTemplateID    string
+}
+
+func (q *Queries) GetLatestActiveExecution(ctx context.Context, arg GetLatestActiveExecutionParams) (PmsExecution, error) {
+	row := q.db.QueryRowContext(ctx, getLatestActiveExecution, arg.VesselEquipmentID, arg.TaskTemplateID)
+	var i PmsExecution
+	err := row.Scan(
+		&i.ID,
+		&i.VesselEquipmentID,
+		&i.TaskTemplateID,
+		&i.DoneOn,
+		&i.RhAtDone,
+		&i.Note,
+		&i.DoneByUserID,
+		&i.CreatedAt,
+		&i.VoidedAt,
+	)
+	return i, err
+}
+
 const getLatestDailyRHForPeriod = `-- name: GetLatestDailyRHForPeriod :one
 SELECT
     report_date,
@@ -258,6 +540,85 @@ func (q *Queries) GetNotificationByID(ctx context.Context, id string) (Notificat
 		&i.IsRead,
 		&i.CreatedAt,
 		&i.Department,
+	)
+	return i, err
+}
+
+const getPMSTaskTemplateByID = `-- name: GetPMSTaskTemplateByID :one
+SELECT id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+FROM pms_task_templates
+WHERE id = $1
+`
+
+func (q *Queries) GetPMSTaskTemplateByID(ctx context.Context, id string) (PmsTaskTemplate, error) {
+	row := q.db.QueryRowContext(ctx, getPMSTaskTemplateByID, id)
+	var i PmsTaskTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentTypeID,
+		&i.Title,
+		&i.IntervalKind,
+		&i.IntervalValue,
+		&i.SortOrder,
+		&i.IsAdvisory,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Code,
+	)
+	return i, err
+}
+
+const getVesselEquipmentByID = `-- name: GetVesselEquipmentByID :one
+SELECT id, vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id, created_at, updated_at
+FROM vessel_equipment
+WHERE id = $1
+`
+
+func (q *Queries) GetVesselEquipmentByID(ctx context.Context, id string) (VesselEquipment, error) {
+	row := q.db.QueryRowContext(ctx, getVesselEquipmentByID, id)
+	var i VesselEquipment
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.EquipmentTypeID,
+		&i.Label,
+		&i.Position,
+		&i.IsActive,
+		&i.RhSourceEquipmentID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getVesselEquipmentByVesselAndType = `-- name: GetVesselEquipmentByVesselAndType :one
+SELECT id, vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id, created_at, updated_at
+FROM vessel_equipment
+WHERE vessel_id = $1
+  AND equipment_type_id = $2
+ORDER BY is_active DESC, created_at ASC
+LIMIT 1
+`
+
+type GetVesselEquipmentByVesselAndTypeParams struct {
+	VesselID        string
+	EquipmentTypeID string
+}
+
+func (q *Queries) GetVesselEquipmentByVesselAndType(ctx context.Context, arg GetVesselEquipmentByVesselAndTypeParams) (VesselEquipment, error) {
+	row := q.db.QueryRowContext(ctx, getVesselEquipmentByVesselAndType, arg.VesselID, arg.EquipmentTypeID)
+	var i VesselEquipment
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.EquipmentTypeID,
+		&i.Label,
+		&i.Position,
+		&i.IsActive,
+		&i.RhSourceEquipmentID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -353,6 +714,205 @@ func (q *Queries) InsertChecklistItem(ctx context.Context, arg InsertChecklistIt
 	return i, err
 }
 
+const insertEngineTaskTemplate = `-- name: InsertEngineTaskTemplate :one
+INSERT INTO pms_task_templates (
+    equipment_type_id, title, interval_kind, interval_value,
+    sort_order, is_advisory, is_active
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+`
+
+type InsertEngineTaskTemplateParams struct {
+	EquipmentTypeID string
+	Title           string
+	IntervalKind    string
+	IntervalValue   sql.NullInt32
+	SortOrder       int32
+	IsAdvisory      bool
+	IsActive        bool
+}
+
+func (q *Queries) InsertEngineTaskTemplate(ctx context.Context, arg InsertEngineTaskTemplateParams) (PmsTaskTemplate, error) {
+	row := q.db.QueryRowContext(ctx, insertEngineTaskTemplate,
+		arg.EquipmentTypeID,
+		arg.Title,
+		arg.IntervalKind,
+		arg.IntervalValue,
+		arg.SortOrder,
+		arg.IsAdvisory,
+		arg.IsActive,
+	)
+	var i PmsTaskTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentTypeID,
+		&i.Title,
+		&i.IntervalKind,
+		&i.IntervalValue,
+		&i.SortOrder,
+		&i.IsAdvisory,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Code,
+	)
+	return i, err
+}
+
+const insertEquipmentTypeDept = `-- name: InsertEquipmentTypeDept :one
+INSERT INTO pms_equipment_types (code, name, department)
+VALUES ($1, $2, $3)
+RETURNING id, code, name, created_at, department
+`
+
+type InsertEquipmentTypeDeptParams struct {
+	Code       string
+	Name       string
+	Department string
+}
+
+func (q *Queries) InsertEquipmentTypeDept(ctx context.Context, arg InsertEquipmentTypeDeptParams) (PmsEquipmentType, error) {
+	row := q.db.QueryRowContext(ctx, insertEquipmentTypeDept, arg.Code, arg.Name, arg.Department)
+	var i PmsEquipmentType
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.CreatedAt,
+		&i.Department,
+	)
+	return i, err
+}
+
+const insertPMSExecution = `-- name: InsertPMSExecution :one
+INSERT INTO pms_executions (
+    vessel_equipment_id, task_template_id, done_on,
+    rh_at_done, note, done_by_user_id
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, vessel_equipment_id, task_template_id, done_on, rh_at_done, note, done_by_user_id, created_at, voided_at
+`
+
+type InsertPMSExecutionParams struct {
+	VesselEquipmentID string
+	TaskTemplateID    string
+	DoneOn            time.Time
+	RhAtDone          sql.NullString
+	Note              string
+	DoneByUserID      *string
+}
+
+func (q *Queries) InsertPMSExecution(ctx context.Context, arg InsertPMSExecutionParams) (PmsExecution, error) {
+	row := q.db.QueryRowContext(ctx, insertPMSExecution,
+		arg.VesselEquipmentID,
+		arg.TaskTemplateID,
+		arg.DoneOn,
+		arg.RhAtDone,
+		arg.Note,
+		arg.DoneByUserID,
+	)
+	var i PmsExecution
+	err := row.Scan(
+		&i.ID,
+		&i.VesselEquipmentID,
+		&i.TaskTemplateID,
+		&i.DoneOn,
+		&i.RhAtDone,
+		&i.Note,
+		&i.DoneByUserID,
+		&i.CreatedAt,
+		&i.VoidedAt,
+	)
+	return i, err
+}
+
+const insertPMSTaskTemplate = `-- name: InsertPMSTaskTemplate :one
+INSERT INTO pms_task_templates (
+    equipment_type_id, title, code, interval_kind, interval_value,
+    sort_order, is_advisory, is_active
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+`
+
+type InsertPMSTaskTemplateParams struct {
+	EquipmentTypeID string
+	Title           string
+	Code            sql.NullString
+	IntervalKind    string
+	IntervalValue   sql.NullInt32
+	SortOrder       int32
+	IsAdvisory      bool
+	IsActive        bool
+}
+
+func (q *Queries) InsertPMSTaskTemplate(ctx context.Context, arg InsertPMSTaskTemplateParams) (PmsTaskTemplate, error) {
+	row := q.db.QueryRowContext(ctx, insertPMSTaskTemplate,
+		arg.EquipmentTypeID,
+		arg.Title,
+		arg.Code,
+		arg.IntervalKind,
+		arg.IntervalValue,
+		arg.SortOrder,
+		arg.IsAdvisory,
+		arg.IsActive,
+	)
+	var i PmsTaskTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentTypeID,
+		&i.Title,
+		&i.IntervalKind,
+		&i.IntervalValue,
+		&i.SortOrder,
+		&i.IsAdvisory,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Code,
+	)
+	return i, err
+}
+
+const insertVesselEquipment = `-- name: InsertVesselEquipment :one
+INSERT INTO vessel_equipment (
+    vessel_id, equipment_type_id, label, position,
+    is_active, rh_source_equipment_id
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id, created_at, updated_at
+`
+
+type InsertVesselEquipmentParams struct {
+	VesselID            string
+	EquipmentTypeID     string
+	Label               string
+	Position            sql.NullString
+	IsActive            bool
+	RhSourceEquipmentID *string
+}
+
+func (q *Queries) InsertVesselEquipment(ctx context.Context, arg InsertVesselEquipmentParams) (VesselEquipment, error) {
+	row := q.db.QueryRowContext(ctx, insertVesselEquipment,
+		arg.VesselID,
+		arg.EquipmentTypeID,
+		arg.Label,
+		arg.Position,
+		arg.IsActive,
+		arg.RhSourceEquipmentID,
+	)
+	var i VesselEquipment
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.EquipmentTypeID,
+		&i.Label,
+		&i.Position,
+		&i.IsActive,
+		&i.RhSourceEquipmentID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertVesselPMSTask = `-- name: InsertVesselPMSTask :one
 INSERT INTO vessel_pms_task_items (
     vessel_id, code, title, department, sort_order, is_active
@@ -391,6 +951,90 @@ func (q *Queries) InsertVesselPMSTask(ctx context.Context, arg InsertVesselPMSTa
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listActiveEngineTaskTemplates = `-- name: ListActiveEngineTaskTemplates :many
+SELECT id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+FROM pms_task_templates
+WHERE is_active = true
+ORDER BY equipment_type_id, sort_order, title
+`
+
+func (q *Queries) ListActiveEngineTaskTemplates(ctx context.Context) ([]PmsTaskTemplate, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveEngineTaskTemplates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PmsTaskTemplate
+	for rows.Next() {
+		var i PmsTaskTemplate
+		if err := rows.Scan(
+			&i.ID,
+			&i.EquipmentTypeID,
+			&i.Title,
+			&i.IntervalKind,
+			&i.IntervalValue,
+			&i.SortOrder,
+			&i.IsAdvisory,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Code,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveEngineTaskTemplatesByType = `-- name: ListActiveEngineTaskTemplatesByType :many
+SELECT id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+FROM pms_task_templates
+WHERE equipment_type_id = $1 AND is_active = true
+ORDER BY sort_order, title
+`
+
+func (q *Queries) ListActiveEngineTaskTemplatesByType(ctx context.Context, equipmentTypeID string) ([]PmsTaskTemplate, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveEngineTaskTemplatesByType, equipmentTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PmsTaskTemplate
+	for rows.Next() {
+		var i PmsTaskTemplate
+		if err := rows.Scan(
+			&i.ID,
+			&i.EquipmentTypeID,
+			&i.Title,
+			&i.IntervalKind,
+			&i.IntervalValue,
+			&i.SortOrder,
+			&i.IsAdvisory,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Code,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listActiveKKMVesselAssignments = `-- name: ListActiveKKMVesselAssignments :many
@@ -448,20 +1092,20 @@ func (q *Queries) ListActiveKKMVesselAssignments(ctx context.Context) ([]ListAct
 
 const listActiveTaskTemplates = `-- name: ListActiveTaskTemplates :many
 SELECT id, code, title, sort_order, is_active, created_at, updated_at, department
-FROM pms_task_templates
+FROM pms_monthly_task_templates
 WHERE is_active = true
 ORDER BY sort_order, code
 `
 
-func (q *Queries) ListActiveTaskTemplates(ctx context.Context) ([]PmsTaskTemplate, error) {
+func (q *Queries) ListActiveTaskTemplates(ctx context.Context) ([]PmsMonthlyTaskTemplate, error) {
 	rows, err := q.db.QueryContext(ctx, listActiveTaskTemplates)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PmsTaskTemplate
+	var items []PmsMonthlyTaskTemplate
 	for rows.Next() {
-		var i PmsTaskTemplate
+		var i PmsMonthlyTaskTemplate
 		if err := rows.Scan(
 			&i.ID,
 			&i.Code,
@@ -471,6 +1115,49 @@ func (q *Queries) ListActiveTaskTemplates(ctx context.Context) ([]PmsTaskTemplat
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Department,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveVesselEquipment = `-- name: ListActiveVesselEquipment :many
+SELECT ve.id, ve.vessel_id, ve.equipment_type_id, ve.label, ve.position, ve.is_active, ve.rh_source_equipment_id, ve.created_at, ve.updated_at
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND ve.is_active = true
+  AND et.department = 'engine'
+ORDER BY ve.label
+`
+
+func (q *Queries) ListActiveVesselEquipment(ctx context.Context, vesselID string) ([]VesselEquipment, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveVesselEquipment, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VesselEquipment
+	for rows.Next() {
+		var i VesselEquipment
+		if err := rows.Scan(
+			&i.ID,
+			&i.VesselID,
+			&i.EquipmentTypeID,
+			&i.Label,
+			&i.Position,
+			&i.IsActive,
+			&i.RhSourceEquipmentID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -799,6 +1486,233 @@ func (q *Queries) ListChecklistsByYear(ctx context.Context, year string) ([]List
 	return items, nil
 }
 
+const listDeckCategoryAssignment = `-- name: ListDeckCategoryAssignment :many
+SELECT
+    et.id AS equipment_type_id,
+    et.code AS equipment_type_code,
+    et.name AS equipment_type_name,
+    ve.id AS vessel_equipment_id,
+    COALESCE(ve.is_active, false)::bool AS enabled
+FROM pms_equipment_types et
+LEFT JOIN LATERAL (
+    SELECT id, is_active
+    FROM vessel_equipment
+    WHERE vessel_id = $1 AND equipment_type_id = et.id
+    ORDER BY is_active DESC, created_at ASC
+    LIMIT 1
+) ve ON true
+WHERE et.department = 'deck'
+ORDER BY et.name, et.code
+`
+
+type ListDeckCategoryAssignmentRow struct {
+	EquipmentTypeID   string
+	EquipmentTypeCode string
+	EquipmentTypeName string
+	VesselEquipmentID string
+	Enabled           bool
+}
+
+func (q *Queries) ListDeckCategoryAssignment(ctx context.Context, vesselID string) ([]ListDeckCategoryAssignmentRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDeckCategoryAssignment, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDeckCategoryAssignmentRow
+	for rows.Next() {
+		var i ListDeckCategoryAssignmentRow
+		if err := rows.Scan(
+			&i.EquipmentTypeID,
+			&i.EquipmentTypeCode,
+			&i.EquipmentTypeName,
+			&i.VesselEquipmentID,
+			&i.Enabled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeckVesselEquipment = `-- name: ListDeckVesselEquipment :many
+SELECT ve.id, ve.vessel_id, ve.equipment_type_id, ve.label, ve.position, ve.is_active, ve.rh_source_equipment_id, ve.created_at, ve.updated_at
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'deck'
+  AND ve.is_active = true
+ORDER BY et.code
+`
+
+func (q *Queries) ListDeckVesselEquipment(ctx context.Context, vesselID string) ([]VesselEquipment, error) {
+	rows, err := q.db.QueryContext(ctx, listDeckVesselEquipment, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VesselEquipment
+	for rows.Next() {
+		var i VesselEquipment
+		if err := rows.Scan(
+			&i.ID,
+			&i.VesselID,
+			&i.EquipmentTypeID,
+			&i.Label,
+			&i.Position,
+			&i.IsActive,
+			&i.RhSourceEquipmentID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEngineVesselEquipmentAdmin = `-- name: ListEngineVesselEquipmentAdmin :many
+SELECT
+    ve.id AS vessel_equipment_id,
+    ve.label AS vessel_label,
+    ve.position,
+    ve.is_active AS enabled,
+    et.id AS equipment_type_id,
+    et.code AS equipment_type_code,
+    et.name AS equipment_type_name
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'engine'
+ORDER BY ve.label
+`
+
+type ListEngineVesselEquipmentAdminRow struct {
+	VesselEquipmentID string
+	VesselLabel       string
+	Position          sql.NullString
+	Enabled           bool
+	EquipmentTypeID   string
+	EquipmentTypeCode string
+	EquipmentTypeName string
+}
+
+func (q *Queries) ListEngineVesselEquipmentAdmin(ctx context.Context, vesselID string) ([]ListEngineVesselEquipmentAdminRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEngineVesselEquipmentAdmin, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEngineVesselEquipmentAdminRow
+	for rows.Next() {
+		var i ListEngineVesselEquipmentAdminRow
+		if err := rows.Scan(
+			&i.VesselEquipmentID,
+			&i.VesselLabel,
+			&i.Position,
+			&i.Enabled,
+			&i.EquipmentTypeID,
+			&i.EquipmentTypeCode,
+			&i.EquipmentTypeName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEquipmentTypes = `-- name: ListEquipmentTypes :many
+SELECT id, code, name, created_at, department
+FROM pms_equipment_types
+ORDER BY code
+`
+
+func (q *Queries) ListEquipmentTypes(ctx context.Context) ([]PmsEquipmentType, error) {
+	rows, err := q.db.QueryContext(ctx, listEquipmentTypes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PmsEquipmentType
+	for rows.Next() {
+		var i PmsEquipmentType
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.CreatedAt,
+			&i.Department,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEquipmentTypesByDepartment = `-- name: ListEquipmentTypesByDepartment :many
+SELECT id, code, name, created_at, department
+FROM pms_equipment_types
+WHERE department = $1
+ORDER BY name, code
+`
+
+func (q *Queries) ListEquipmentTypesByDepartment(ctx context.Context, department string) ([]PmsEquipmentType, error) {
+	rows, err := q.db.QueryContext(ctx, listEquipmentTypesByDepartment, department)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PmsEquipmentType
+	for rows.Next() {
+		var i PmsEquipmentType
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.CreatedAt,
+			&i.Department,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotificationsByUser = `-- name: ListNotificationsByUser :many
 SELECT id, recipient_user_id, kind, title, body, period, ref_type, ref_id, is_read, created_at, department
 FROM notifications
@@ -903,6 +1817,273 @@ func (q *Queries) ListOpenChecklistsByVesselPeriod(ctx context.Context, arg List
 	return items, nil
 }
 
+const listPMSExecutionsByVessel = `-- name: ListPMSExecutionsByVessel :many
+SELECT
+    e.vessel_equipment_id,
+    e.task_template_id,
+    e.done_on,
+    e.rh_at_done
+FROM pms_executions e
+JOIN vessel_equipment ve ON ve.id = e.vessel_equipment_id
+WHERE ve.vessel_id = $1
+  AND e.voided_at IS NULL
+ORDER BY e.done_on, e.created_at
+`
+
+type ListPMSExecutionsByVesselRow struct {
+	VesselEquipmentID string
+	TaskTemplateID    string
+	DoneOn            time.Time
+	RhAtDone          sql.NullString
+}
+
+func (q *Queries) ListPMSExecutionsByVessel(ctx context.Context, vesselID string) ([]ListPMSExecutionsByVesselRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPMSExecutionsByVessel, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPMSExecutionsByVesselRow
+	for rows.Next() {
+		var i ListPMSExecutionsByVesselRow
+		if err := rows.Scan(
+			&i.VesselEquipmentID,
+			&i.TaskTemplateID,
+			&i.DoneOn,
+			&i.RhAtDone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPMSExecutionsInRange = `-- name: ListPMSExecutionsInRange :many
+SELECT
+    e.id,
+    e.vessel_equipment_id,
+    e.task_template_id,
+    e.done_on,
+    ve.label AS vessel_equipment_label,
+    t.title AS task_title,
+    et.department
+FROM pms_executions e
+JOIN vessel_equipment ve ON ve.id = e.vessel_equipment_id
+JOIN pms_task_templates t ON t.id = e.task_template_id
+JOIN pms_equipment_types et ON et.id = t.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND e.voided_at IS NULL
+  AND e.done_on >= $2::date
+  AND e.done_on <= $3::date
+ORDER BY e.done_on DESC, t.title
+`
+
+type ListPMSExecutionsInRangeParams struct {
+	VesselID string
+	FromDate time.Time
+	ToDate   time.Time
+}
+
+type ListPMSExecutionsInRangeRow struct {
+	ID                   string
+	VesselEquipmentID    string
+	TaskTemplateID       string
+	DoneOn               time.Time
+	VesselEquipmentLabel string
+	TaskTitle            string
+	Department           string
+}
+
+func (q *Queries) ListPMSExecutionsInRange(ctx context.Context, arg ListPMSExecutionsInRangeParams) ([]ListPMSExecutionsInRangeRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPMSExecutionsInRange, arg.VesselID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPMSExecutionsInRangeRow
+	for rows.Next() {
+		var i ListPMSExecutionsInRangeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VesselEquipmentID,
+			&i.TaskTemplateID,
+			&i.DoneOn,
+			&i.VesselEquipmentLabel,
+			&i.TaskTitle,
+			&i.Department,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTaskTemplatesByDepartment = `-- name: ListTaskTemplatesByDepartment :many
+SELECT
+    t.id,
+    t.equipment_type_id,
+    et.code AS equipment_type_code,
+    et.name AS equipment_type_name,
+    t.title,
+    t.code,
+    t.interval_kind,
+    t.interval_value,
+    t.sort_order,
+    t.is_advisory,
+    t.is_active
+FROM pms_task_templates t
+JOIN pms_equipment_types et ON et.id = t.equipment_type_id
+WHERE et.department = $1
+ORDER BY et.name, t.sort_order, t.title
+`
+
+type ListTaskTemplatesByDepartmentRow struct {
+	ID                string
+	EquipmentTypeID   string
+	EquipmentTypeCode string
+	EquipmentTypeName string
+	Title             string
+	Code              sql.NullString
+	IntervalKind      string
+	IntervalValue     sql.NullInt32
+	SortOrder         int32
+	IsAdvisory        bool
+	IsActive          bool
+}
+
+func (q *Queries) ListTaskTemplatesByDepartment(ctx context.Context, department string) ([]ListTaskTemplatesByDepartmentRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTaskTemplatesByDepartment, department)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTaskTemplatesByDepartmentRow
+	for rows.Next() {
+		var i ListTaskTemplatesByDepartmentRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EquipmentTypeID,
+			&i.EquipmentTypeCode,
+			&i.EquipmentTypeName,
+			&i.Title,
+			&i.Code,
+			&i.IntervalKind,
+			&i.IntervalValue,
+			&i.SortOrder,
+			&i.IsAdvisory,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTaskTemplatesByEquipmentTypeID = `-- name: ListTaskTemplatesByEquipmentTypeID :many
+SELECT id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+FROM pms_task_templates
+WHERE equipment_type_id = $1
+ORDER BY sort_order, title
+`
+
+func (q *Queries) ListTaskTemplatesByEquipmentTypeID(ctx context.Context, equipmentTypeID string) ([]PmsTaskTemplate, error) {
+	rows, err := q.db.QueryContext(ctx, listTaskTemplatesByEquipmentTypeID, equipmentTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PmsTaskTemplate
+	for rows.Next() {
+		var i PmsTaskTemplate
+		if err := rows.Scan(
+			&i.ID,
+			&i.EquipmentTypeID,
+			&i.Title,
+			&i.IntervalKind,
+			&i.IntervalValue,
+			&i.SortOrder,
+			&i.IsAdvisory,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Code,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVesselEquipment = `-- name: ListVesselEquipment :many
+SELECT ve.id, ve.vessel_id, ve.equipment_type_id, ve.label, ve.position, ve.is_active, ve.rh_source_equipment_id, ve.created_at, ve.updated_at
+FROM vessel_equipment ve
+JOIN pms_equipment_types et ON et.id = ve.equipment_type_id
+WHERE ve.vessel_id = $1
+  AND et.department = 'engine'
+ORDER BY ve.label
+`
+
+func (q *Queries) ListVesselEquipment(ctx context.Context, vesselID string) ([]VesselEquipment, error) {
+	rows, err := q.db.QueryContext(ctx, listVesselEquipment, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VesselEquipment
+	for rows.Next() {
+		var i VesselEquipment
+		if err := rows.Scan(
+			&i.ID,
+			&i.VesselID,
+			&i.EquipmentTypeID,
+			&i.Label,
+			&i.Position,
+			&i.IsActive,
+			&i.RhSourceEquipmentID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVesselPMSTasks = `-- name: ListVesselPMSTasks :many
 SELECT id, vessel_id, code, title, department, sort_order, is_active, created_at, updated_at
 FROM vessel_pms_task_items
@@ -989,6 +2170,19 @@ func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotification
 		&i.Department,
 	)
 	return i, err
+}
+
+const maxTaskSortOrder = `-- name: MaxTaskSortOrder :one
+SELECT COALESCE(MAX(sort_order), 0)::int AS max_order
+FROM pms_task_templates
+WHERE equipment_type_id = $1
+`
+
+func (q *Queries) MaxTaskSortOrder(ctx context.Context, equipmentTypeID string) (int32, error) {
+	row := q.db.QueryRowContext(ctx, maxTaskSortOrder, equipmentTypeID)
+	var max_order int32
+	err := row.Scan(&max_order)
+	return max_order, err
 }
 
 const updateChecklistItem = `-- name: UpdateChecklistItem :one
@@ -1133,6 +2327,113 @@ func (q *Queries) UpdateChecklistStatus(ctx context.Context, arg UpdateChecklist
 	return i, err
 }
 
+const updateEquipmentTypeName = `-- name: UpdateEquipmentTypeName :one
+UPDATE pms_equipment_types
+SET name = $2
+WHERE id = $1
+RETURNING id, code, name, created_at, department
+`
+
+type UpdateEquipmentTypeNameParams struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) UpdateEquipmentTypeName(ctx context.Context, arg UpdateEquipmentTypeNameParams) (PmsEquipmentType, error) {
+	row := q.db.QueryRowContext(ctx, updateEquipmentTypeName, arg.ID, arg.Name)
+	var i PmsEquipmentType
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.CreatedAt,
+		&i.Department,
+	)
+	return i, err
+}
+
+const updatePMSTaskTemplate = `-- name: UpdatePMSTaskTemplate :one
+UPDATE pms_task_templates
+SET title = $2,
+    code = $3,
+    interval_kind = $4,
+    interval_value = $5,
+    sort_order = $6,
+    is_advisory = $7,
+    is_active = $8,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+`
+
+type UpdatePMSTaskTemplateParams struct {
+	ID            string
+	Title         string
+	Code          sql.NullString
+	IntervalKind  string
+	IntervalValue sql.NullInt32
+	SortOrder     int32
+	IsAdvisory    bool
+	IsActive      bool
+}
+
+func (q *Queries) UpdatePMSTaskTemplate(ctx context.Context, arg UpdatePMSTaskTemplateParams) (PmsTaskTemplate, error) {
+	row := q.db.QueryRowContext(ctx, updatePMSTaskTemplate,
+		arg.ID,
+		arg.Title,
+		arg.Code,
+		arg.IntervalKind,
+		arg.IntervalValue,
+		arg.SortOrder,
+		arg.IsAdvisory,
+		arg.IsActive,
+	)
+	var i PmsTaskTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentTypeID,
+		&i.Title,
+		&i.IntervalKind,
+		&i.IntervalValue,
+		&i.SortOrder,
+		&i.IsAdvisory,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Code,
+	)
+	return i, err
+}
+
+const updateVesselEquipmentRHSource = `-- name: UpdateVesselEquipmentRHSource :one
+UPDATE vessel_equipment
+SET rh_source_equipment_id = $2, updated_at = now()
+WHERE id = $1
+RETURNING id, vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id, created_at, updated_at
+`
+
+type UpdateVesselEquipmentRHSourceParams struct {
+	ID                  string
+	RhSourceEquipmentID *string
+}
+
+func (q *Queries) UpdateVesselEquipmentRHSource(ctx context.Context, arg UpdateVesselEquipmentRHSourceParams) (VesselEquipment, error) {
+	row := q.db.QueryRowContext(ctx, updateVesselEquipmentRHSource, arg.ID, arg.RhSourceEquipmentID)
+	var i VesselEquipment
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.EquipmentTypeID,
+		&i.Label,
+		&i.Position,
+		&i.IsActive,
+		&i.RhSourceEquipmentID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const upsertDailyMissingReminder = `-- name: UpsertDailyMissingReminder :one
 INSERT INTO notifications (
     recipient_user_id, kind, title, body, period, department, ref_type, ref_id, is_read
@@ -1173,6 +2474,149 @@ func (q *Queries) UpsertDailyMissingReminder(ctx context.Context, arg UpsertDail
 		&i.RefType,
 		&i.RefID,
 		&i.IsRead,
+		&i.CreatedAt,
+		&i.Department,
+	)
+	return i, err
+}
+
+const upsertDeckEquipmentType = `-- name: UpsertDeckEquipmentType :one
+
+INSERT INTO pms_equipment_types (code, name, department)
+VALUES ($1, $2, 'deck')
+ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    department = 'deck'
+RETURNING id, code, name, created_at, department
+`
+
+type UpsertDeckEquipmentTypeParams struct {
+	Code string
+	Name string
+}
+
+// —— PMS Deck ——
+func (q *Queries) UpsertDeckEquipmentType(ctx context.Context, arg UpsertDeckEquipmentTypeParams) (PmsEquipmentType, error) {
+	row := q.db.QueryRowContext(ctx, upsertDeckEquipmentType, arg.Code, arg.Name)
+	var i PmsEquipmentType
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.CreatedAt,
+		&i.Department,
+	)
+	return i, err
+}
+
+const upsertDeckTaskTemplate = `-- name: UpsertDeckTaskTemplate :one
+INSERT INTO pms_task_templates (
+    code, equipment_type_id, title, interval_kind, interval_value,
+    sort_order, is_advisory, is_active
+) VALUES ($1, $2, $3, $4, $5, $6, false, true)
+ON CONFLICT (code) DO UPDATE SET
+    equipment_type_id = EXCLUDED.equipment_type_id,
+    title = EXCLUDED.title,
+    interval_kind = EXCLUDED.interval_kind,
+    interval_value = EXCLUDED.interval_value,
+    sort_order = EXCLUDED.sort_order,
+    is_advisory = false,
+    is_active = true,
+    updated_at = now()
+RETURNING id, equipment_type_id, title, interval_kind, interval_value, sort_order, is_advisory, is_active, created_at, updated_at, code
+`
+
+type UpsertDeckTaskTemplateParams struct {
+	Code            sql.NullString
+	EquipmentTypeID string
+	Title           string
+	IntervalKind    string
+	IntervalValue   sql.NullInt32
+	SortOrder       int32
+}
+
+func (q *Queries) UpsertDeckTaskTemplate(ctx context.Context, arg UpsertDeckTaskTemplateParams) (PmsTaskTemplate, error) {
+	row := q.db.QueryRowContext(ctx, upsertDeckTaskTemplate,
+		arg.Code,
+		arg.EquipmentTypeID,
+		arg.Title,
+		arg.IntervalKind,
+		arg.IntervalValue,
+		arg.SortOrder,
+	)
+	var i PmsTaskTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentTypeID,
+		&i.Title,
+		&i.IntervalKind,
+		&i.IntervalValue,
+		&i.SortOrder,
+		&i.IsAdvisory,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Code,
+	)
+	return i, err
+}
+
+const upsertDeckVesselEquipment = `-- name: UpsertDeckVesselEquipment :one
+INSERT INTO vessel_equipment (
+    vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id
+) VALUES ($1, $2, $3, NULL, true, NULL)
+ON CONFLICT (vessel_id, label) DO UPDATE SET
+    equipment_type_id = EXCLUDED.equipment_type_id,
+    is_active = true,
+    updated_at = now()
+RETURNING id, vessel_id, equipment_type_id, label, position, is_active, rh_source_equipment_id, created_at, updated_at
+`
+
+type UpsertDeckVesselEquipmentParams struct {
+	VesselID        string
+	EquipmentTypeID string
+	Label           string
+}
+
+func (q *Queries) UpsertDeckVesselEquipment(ctx context.Context, arg UpsertDeckVesselEquipmentParams) (VesselEquipment, error) {
+	row := q.db.QueryRowContext(ctx, upsertDeckVesselEquipment, arg.VesselID, arg.EquipmentTypeID, arg.Label)
+	var i VesselEquipment
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.EquipmentTypeID,
+		&i.Label,
+		&i.Position,
+		&i.IsActive,
+		&i.RhSourceEquipmentID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertEquipmentType = `-- name: UpsertEquipmentType :one
+
+INSERT INTO pms_equipment_types (code, name)
+VALUES ($1, $2)
+ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name
+RETURNING id, code, name, created_at, department
+`
+
+type UpsertEquipmentTypeParams struct {
+	Code string
+	Name string
+}
+
+// —— PMS Engine (ADR-0012) ——
+func (q *Queries) UpsertEquipmentType(ctx context.Context, arg UpsertEquipmentTypeParams) (PmsEquipmentType, error) {
+	row := q.db.QueryRowContext(ctx, upsertEquipmentType, arg.Code, arg.Name)
+	var i PmsEquipmentType
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
 		&i.CreatedAt,
 		&i.Department,
 	)
@@ -1276,7 +2720,7 @@ func (q *Queries) UpsertPMSReminder(ctx context.Context, arg UpsertPMSReminderPa
 }
 
 const upsertTaskTemplate = `-- name: UpsertTaskTemplate :one
-INSERT INTO pms_task_templates (code, title, sort_order, is_active, department)
+INSERT INTO pms_monthly_task_templates (code, title, sort_order, is_active, department)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (code) DO UPDATE SET
     title = EXCLUDED.title,
@@ -1295,7 +2739,7 @@ type UpsertTaskTemplateParams struct {
 	Department string
 }
 
-func (q *Queries) UpsertTaskTemplate(ctx context.Context, arg UpsertTaskTemplateParams) (PmsTaskTemplate, error) {
+func (q *Queries) UpsertTaskTemplate(ctx context.Context, arg UpsertTaskTemplateParams) (PmsMonthlyTaskTemplate, error) {
 	row := q.db.QueryRowContext(ctx, upsertTaskTemplate,
 		arg.Code,
 		arg.Title,
@@ -1303,7 +2747,7 @@ func (q *Queries) UpsertTaskTemplate(ctx context.Context, arg UpsertTaskTemplate
 		arg.IsActive,
 		arg.Department,
 	)
-	var i PmsTaskTemplate
+	var i PmsMonthlyTaskTemplate
 	err := row.Scan(
 		&i.ID,
 		&i.Code,
@@ -1313,6 +2757,30 @@ func (q *Queries) UpsertTaskTemplate(ctx context.Context, arg UpsertTaskTemplate
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Department,
+	)
+	return i, err
+}
+
+const voidPMSExecution = `-- name: VoidPMSExecution :one
+UPDATE pms_executions
+SET voided_at = now()
+WHERE id = $1 AND voided_at IS NULL
+RETURNING id, vessel_equipment_id, task_template_id, done_on, rh_at_done, note, done_by_user_id, created_at, voided_at
+`
+
+func (q *Queries) VoidPMSExecution(ctx context.Context, id string) (PmsExecution, error) {
+	row := q.db.QueryRowContext(ctx, voidPMSExecution, id)
+	var i PmsExecution
+	err := row.Scan(
+		&i.ID,
+		&i.VesselEquipmentID,
+		&i.TaskTemplateID,
+		&i.DoneOn,
+		&i.RhAtDone,
+		&i.Note,
+		&i.DoneByUserID,
+		&i.CreatedAt,
+		&i.VoidedAt,
 	)
 	return i, err
 }

@@ -1,4 +1,4 @@
-// Command seed loads dummy demo accounts, vessels, and PMS monthly checklists (no real BEST data).
+// Command seed loads dummy accounts, vessels, PMS Deck checklists, and PMS Engine data.
 package main
 
 import (
@@ -48,6 +48,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	vesselC, err := masterSvc.UpsertVessel(ctx, "TB. KAPAL C", true)
+	if err != nil {
+		return err
+	}
 
 	admin, err := authSvc.EnsureUser(ctx, "admin", "admin123", "Admin Kantor", auth.RoleAdmin, true)
 	if err != nil {
@@ -69,26 +73,35 @@ func run() error {
 		return err
 	}
 
-	if err := pmsSvc.SeedTemplates(ctx); err != nil {
-		return fmt.Errorf("seed pms templates: %w", err)
+	if err := pmsSvc.SeedEngineTemplates(ctx); err != nil {
+		return fmt.Errorf("seed pms engine templates: %w", err)
 	}
-	gen, err := pmsSvc.GenerateMonthly(ctx, "")
-	if err != nil {
-		return fmt.Errorf("generate pms monthly: %w", err)
+	if err := pmsSvc.SeedVesselEquipment(ctx, vesselA.ID, true); err != nil {
+		return fmt.Errorf("seed vessel equipment A: %w", err)
 	}
+	if err := pmsSvc.SeedVesselEquipment(ctx, vesselB.ID, false); err != nil {
+		return fmt.Errorf("seed vessel equipment B: %w", err)
+	}
+	if err := pmsSvc.SeedVesselEquipment(ctx, vesselC.ID, false); err != nil {
+		return fmt.Errorf("seed vessel equipment C: %w", err)
+	}
+
+	countA, _ := pmsSvc.CountActiveEngineTasks(ctx, vesselA.ID)
+	countB, _ := pmsSvc.CountActiveEngineTasks(ctx, vesselB.ID)
+	countC, _ := pmsSvc.CountActiveEngineTasks(ctx, vesselC.ID)
 
 	log.Info("seed complete",
 		"admin", admin.Username,
 		"kkm", []string{kkmA.Username, kkmB.Username},
-		"vessels", []string{vesselA.Name, vesselB.Name},
-		"pms_period", gen.Period,
-		"pms_checklists", gen.ChecklistsUpsert,
-		"pms_notifications", gen.Notifications,
+		"vessels", []string{vesselA.Name, vesselB.Name, vesselC.Name},
+		"engine_tasks_a", countA,
+		"engine_tasks_b", countB,
+		"engine_tasks_c", countC,
 	)
 	fmt.Println("Dummy accounts (not real BEST data):")
 	fmt.Println("  admin / admin123  (admin)")
 	fmt.Println("  kkm.a / kkm123    (KKM → TB. KAPAL A)")
 	fmt.Println("  kkm.b / kkm123    (KKM → TB. KAPAL B)")
-	fmt.Printf("PMS checklist periode %s disiapkan untuk kapal KKM aktif.\n", gen.Period)
+	fmt.Printf("PMS Engine tasks: A=%d B=%d C=%d\n", countA, countB, countC)
 	return nil
 }

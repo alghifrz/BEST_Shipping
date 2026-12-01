@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { fetchMe, logout } from "../api/auth";
 import { ApiError } from "../api/client";
 import {
@@ -102,16 +102,8 @@ export function PMSChecklistPage() {
   const submitted = detail.data?.status === "submitted";
   const isAdmin = me.data.role === "admin";
   const readOnly = isAdmin || (submitted && !correcting);
-  const back = isAdmin ? "/admin/pms" : "/pms";
-
   const body = (
     <>
-      <p>
-        <Link to={back} className="btn btn--plain" style={{ paddingInline: 0 }}>
-          ← Kembali
-        </Link>
-      </p>
-
       {detail.isLoading ? <p className="t-body t-secondary">Memuat…</p> : null}
       {detail.isError ? (
         <p className="field__error" role="alert">

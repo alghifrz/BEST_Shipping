@@ -1,65 +1,93 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchMe, logout } from "../api/auth";
 import { ApiError } from "../api/client";
 import {
-  currentPeriodWIB,
-  currentYearWIB,
-  fetchAdminPMS,
+  fetchDeckOverview,
+  fetchEngineOverview,
   fetchPMSRecap,
-  generatePMS,
   PMS_MONTH_SHORT,
   pmsDeptLabel,
   pmsPercentBadge,
-  PMS_STATUS_LABELS,
-  pmsStatusBadge,
 } from "../api/pms";
+import { fetchVessels } from "../api/vessels";
 import { AdminShell } from "../components/AdminShell";
+import {
+  actionableTaskCount,
+  pmsDueStatusBadge,
+  pmsTaskStats,
+} from "../lib/pms";
 
 type DeptFilter = "all" | "engine" | "deck";
+
+type FleetRow = {
+  vesselId: string;
+  vesselName: string;
+  engineSlots: number;
+  deckCategories: number;
+  engineStats: ReturnType<typeof pmsTaskStats>;
+  deckStats: ReturnType<typeof pmsTaskStats>;
+  engineLoading: boolean;
+  deckLoading: boolean;
+  engineError: boolean;
+  deckError: boolean;
+};
+
+function currentYearWIB(): number {
+  return Number(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+    }).format(new Date()),
+  );
+}
 
 export function AdminPMSPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: fetchMe, retry: false });
+  const vessels = useQuery({
+    queryKey: ["vessels"],
+    queryFn: fetchVessels,
+    enabled: me.data?.role === "admin",
+  });
+
   const [year, setYear] = useState(currentYearWIB());
-  const [genPeriod, setGenPeriod] = useState(currentPeriodWIB());
   const [dept, setDept] = useState<DeptFilter>("all");
-  const period = currentPeriodWIB();
+  const [vesselId, setVesselId] = useState("");
+  const vesselList = vessels.data?.items ?? [];
+  const enabled = me.data?.role === "admin" && vesselList.length > 0;
+
+  const engineQueries = useQueries({
+    queries: vesselList.map((v) => ({
+      queryKey: ["pms", "engine", v.id],
+      queryFn: () => fetchEngineOverview(v.id),
+      enabled,
+    })),
+  });
+
+  const deckQueries = useQueries({
+    queries: vesselList.map((v) => ({
+      queryKey: ["pms", "deck", v.id],
+      queryFn: () => fetchDeckOverview(v.id),
+      enabled,
+    })),
+  });
 
   const recap = useQuery({
     queryKey: ["pms", "recap", year],
     queryFn: () => fetchPMSRecap(year),
     enabled: me.data?.role === "admin",
   });
-  const current = useQuery({
-    queryKey: ["pms", "admin", period],
-    queryFn: () => fetchAdminPMS(period),
-    enabled: me.data?.role === "admin",
-  });
 
-  const yearOptions = useMemo(() => {
-    const y = currentYearWIB();
-    return [y - 1, y, y + 1];
-  }, []);
-
-  const filteredRows = useMemo(() => {
-    const rows = recap.data?.rows ?? [];
-    if (dept === "all") return rows;
-    return rows.filter((r) => r.department === dept);
-  }, [recap.data, dept]);
-
-  const monthSummary = useMemo(() => {
-    const items = current.data?.items ?? [];
-    const total = items.length;
-    const done = items.filter((c) => c.status === "submitted").length;
-    const byDept = {
-      engine: items.filter((c) => c.department === "engine"),
-      deck: items.filter((c) => c.department === "deck"),
-    };
-    return { total, done, byDept };
-  }, [current.data]);
+  const trackingLink = useMemo(() => {
+    const p = new URLSearchParams();
+    if (vesselId) p.set("vessel", vesselId);
+    if (dept !== "all") p.set("dept", dept);
+    const q = p.toString();
+    return q ? `/admin/pms/pelacakan?${q}` : "/admin/pms/pelacakan";
+  }, [vesselId, dept]);
 
   useEffect(() => {
     if (me.error instanceof ApiError && me.error.code === "unauthorized") {
@@ -71,12 +99,77 @@ export function AdminPMSPage() {
     if (me.data?.role === "kkm") navigate("/pms", { replace: true });
   }, [me.data, navigate]);
 
-  const gen = useMutation({
-    mutationFn: () => generatePMS(genPeriod),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["pms"] });
-    },
-  });
+  const fleetRows = useMemo((): FleetRow[] => {
+    return vesselList.map((v, i) => {
+      const engine = engineQueries[i]?.data;
+      const deck = deckQueries[i]?.data;
+      const engineTasks = engine?.equipment.flatMap((eq) => eq.tasks) ?? [];
+      const deckTasks = deck?.categories.flatMap((cat) => cat.tasks) ?? [];
+      return {
+        vesselId: v.id,
+        vesselName: v.name,
+        engineSlots: engine?.equipment.length ?? 0,
+        deckCategories: deck?.categories.length ?? 0,
+        engineStats: pmsTaskStats(engineTasks),
+        deckStats: pmsTaskStats(deckTasks),
+        engineLoading: engineQueries[i]?.isLoading ?? true,
+        deckLoading: deckQueries[i]?.isLoading ?? true,
+        engineError: engineQueries[i]?.isError ?? false,
+        deckError: deckQueries[i]?.isError ?? false,
+      };
+    });
+  }, [vesselList, engineQueries, deckQueries]);
+
+  const filteredRows = useMemo(() => {
+    if (!vesselId) return fleetRows;
+    return fleetRows.filter((r) => r.vesselId === vesselId);
+  }, [fleetRows, vesselId]);
+
+  const fleetTotals = useMemo(() => {
+    let enginePerlu = 0;
+    let engineLewat = 0;
+    let deckPerlu = 0;
+    let deckLewat = 0;
+    for (const row of fleetRows) {
+      enginePerlu += row.engineStats.perlu;
+      engineLewat += row.engineStats.lewat;
+      deckPerlu += row.deckStats.perlu;
+      deckLewat += row.deckStats.lewat;
+    }
+    return { enginePerlu, engineLewat, deckPerlu, deckLewat };
+  }, [fleetRows]);
+
+  const selectedRow = useMemo(
+    () => (vesselId ? fleetRows.find((r) => r.vesselId === vesselId) : null),
+    [fleetRows, vesselId],
+  );
+
+  const selectedEngine = useMemo(() => {
+    if (!vesselId) return null;
+    const idx = vesselList.findIndex((v) => v.id === vesselId);
+    return engineQueries[idx]?.data ?? null;
+  }, [vesselId, vesselList, engineQueries]);
+
+  const selectedDeck = useMemo(() => {
+    if (!vesselId) return null;
+    const idx = vesselList.findIndex((v) => v.id === vesselId);
+    return deckQueries[idx]?.data ?? null;
+  }, [vesselId, vesselList, deckQueries]);
+
+  const fleetLoading = enabled && (engineQueries.some((q) => q.isLoading) || deckQueries.some((q) => q.isLoading));
+  const fleetError =
+    enabled && (engineQueries.some((q) => q.isError) || deckQueries.some((q) => q.isError));
+
+  const recapRows = useMemo(() => {
+    const rows = recap.data?.rows ?? [];
+    if (dept === "all") return rows;
+    return rows.filter((r) => r.department === dept);
+  }, [recap.data, dept]);
+
+  const yearOptions = useMemo(() => {
+    const y = currentYearWIB();
+    return [y - 1, y, y + 1];
+  }, []);
 
   async function onLogout() {
     await logout();
@@ -88,7 +181,7 @@ export function AdminPMSPage() {
     return (
       <main className="container page">
         <div className="island">
-          <p className="t-body t-secondary">Memuat…</p>
+          <p className="t-footnote t-secondary">Memuat…</p>
         </div>
       </main>
     );
@@ -96,219 +189,444 @@ export function AdminPMSPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-hero row row--between row--wrap">
-        <div className="stack stack--sm">
-          <h1 className="t-title-1">Rekapan PMS</h1>
-          <p className="t-subhead t-secondary">Engine & Deck per kapal · Tahun {year}</p>
+      <header className="admin-dashboard-header">
+        <div>
+          <p>Monitoring</p>
+          <h1>PMS armada</h1>
+          <span>
+            Status jatuh tempo Engine dan Deck dihitung saat dibaca. Data per kapal mengikuti penugasan PMS aktif.
+          </span>
+          <p className="t-footnote">
+            <Link to="/admin/pms-kapal">PMS per kapal</Link> ·{" "}
+            <Link to="/admin/form-pms">Master template</Link>
+          </p>
         </div>
-        <a className="btn btn--plain" href={`/api/pms/recap/export?year=${year}`}>
-          Export CSV
-        </a>
+        <div className="row row--wrap admin-legend">
+          <Link to={trackingLink} className="btn btn--tinted">
+            Matriks pelacakan
+          </Link>
+          <span className="badge badge--warning">
+            {fleetLoading ? "…" : fleetTotals.enginePerlu + fleetTotals.deckPerlu} perlu dicek
+          </span>
+          <span className="badge badge--danger">
+            {fleetLoading ? "…" : fleetTotals.engineLewat + fleetTotals.deckLewat} lewat
+          </span>
+        </div>
       </header>
 
       <section className="kpi-strip kpi-strip--3">
         <article className="island kpi-strip__item">
-          <p className="t-caption t-muted">Periode {period}</p>
-          <p className="t-large-title t-num">
-            {monthSummary.done}
-            <span className="t-title-3 t-secondary">/{monthSummary.total}</span>
-          </p>
-          <p className="t-footnote t-secondary">checklist selesai</p>
-        </article>
-        <article className="island kpi-strip__item">
           <p className="t-caption t-muted">Engine</p>
           <p className="t-large-title t-num">
-            {monthSummary.byDept.engine.filter((c) => c.status === "submitted").length}
-            <span className="t-title-3 t-secondary">/{monthSummary.byDept.engine.length}</span>
+            {fleetLoading ? "…" : fleetTotals.enginePerlu}
+            <span className="t-title-3 t-secondary"> perlu</span>
           </p>
-          <p className="t-footnote t-secondary">selesai bulan ini</p>
+          <p className="t-footnote t-secondary">
+            {fleetLoading ? "Memuat…" : `${fleetTotals.engineLewat} lewat jatuh tempo`}
+          </p>
         </article>
         <article className="island kpi-strip__item">
           <p className="t-caption t-muted">Deck</p>
           <p className="t-large-title t-num">
-            {monthSummary.byDept.deck.filter((c) => c.status === "submitted").length}
-            <span className="t-title-3 t-secondary">/{monthSummary.byDept.deck.length}</span>
+            {fleetLoading ? "…" : fleetTotals.deckPerlu}
+            <span className="t-title-3 t-secondary"> perlu</span>
           </p>
-          <p className="t-footnote t-secondary">selesai bulan ini</p>
+          <p className="t-footnote t-secondary">
+            {fleetLoading ? "Memuat…" : `${fleetTotals.deckLewat} lewat jatuh tempo`}
+          </p>
+        </article>
+        <article className="island kpi-strip__item">
+          <p className="t-caption t-muted">Kapal</p>
+          <p className="t-large-title t-num">{vesselList.length}</p>
+          <p className="t-footnote t-secondary">aktif dipantau</p>
         </article>
       </section>
 
-      <section className="island stack">
-        <div className="row row--between row--wrap">
-          <div>
-            <h2 className="t-headline">Checklist bulan ini · {period}</h2>
-            <p className="t-footnote t-muted">Klik baris untuk melihat isi pekerjaan, tanggal, dan catatan KKM.</p>
-          </div>
-        </div>
-        {current.isLoading ? <p className="t-body t-secondary">Memuat daftar…</p> : null}
-        {current.isError ? (
-          <p className="field__error" role="alert">
-            {current.error instanceof ApiError ? current.error.message : "Gagal memuat checklist."}
-          </p>
-        ) : null}
-        {(current.data?.items ?? []).length === 0 && !current.isLoading ? (
-          <div className="empty stack stack--sm">
-            <p className="empty__title">Belum ada checklist</p>
-            <p className="t-body t-secondary">Generate bulan di bawah untuk membuat Engine & Deck per kapal.</p>
-          </div>
-        ) : (
-          <div className="list">
-            {(current.data?.items ?? [])
-              .filter((c) => dept === "all" || c.department === dept)
-              .map((c) => {
-                const done = c.done_count ?? 0;
-                const total = c.item_count ?? 0;
-                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-                return (
-                  <Link key={c.id} to={`/admin/pms/${c.id}`} className="list__row">
-                    <div className="stack stack--sm" style={{ flex: 1, minWidth: 0 }}>
-                      <span className="list__title">{c.vessel_name}</span>
-                      <span className="t-footnote t-secondary">
-                        {pmsDeptLabel(c.department)} · {done}/{total} item · {pct}%
-                      </span>
-                    </div>
-                    <span className={pmsStatusBadge(c.status)}>{PMS_STATUS_LABELS[c.status] ?? c.status}</span>
-                  </Link>
-                );
-              })}
-          </div>
-        )}
-      </section>
-
       <section className="island admin-filters stack">
-        <div className="row row--between row--wrap">
-          <div className="admin-seg" role="group" aria-label="Filter departemen">
-            {(
-              [
-                ["all", "Semua"],
-                ["engine", "Engine"],
-                ["deck", "Deck"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`admin-seg__item${dept === key ? " admin-seg__item--active" : ""}`}
-                onClick={() => setDept(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="toolbar toolbar--inline">
-            <label className="t-footnote t-secondary">
-              Tahun{" "}
-              <select
-                className="input"
-                aria-label="Tahun rekapan"
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
-              >
-                {yearOptions.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <input
-              className="input"
-              type="month"
-              aria-label="Periode generate"
-              value={genPeriod}
-              onChange={(e) => setGenPeriod(e.target.value)}
-            />
-            <button type="button" className="btn btn--tinted" disabled={gen.isPending} onClick={() => gen.mutate()}>
-              {gen.isPending ? "…" : "Generate bulan"}
+        <div className="admin-seg" role="group" aria-label="Tampilan departemen">
+          {(
+            [
+              ["all", "Semua"],
+              ["engine", "Engine"],
+              ["deck", "Deck"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`admin-seg__item${dept === key ? " admin-seg__item--active" : ""}`}
+              onClick={() => setDept(key)}
+            >
+              {label}
             </button>
+          ))}
+        </div>
+        <div className="toolbar">
+          <div className="field admin-template-vessel">
+            <label className="field__label" htmlFor="pms-monitor-vessel">
+              Kapal
+            </label>
+            <select
+              id="pms-monitor-vessel"
+              className="select"
+              value={vesselId}
+              onChange={(e) => setVesselId(e.target.value)}
+            >
+              <option value="">Semua kapal</option>
+              {vesselList.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
-
-        <div className="row row--wrap admin-legend">
-          <span className="t-caption t-muted">Warna %:</span>
-          <span className="badge badge--success">≥90%</span>
-          <span className="badge badge--warning">80–89%</span>
-          <span className="badge badge--danger">&lt;80%</span>
-        </div>
-
-        {gen.isSuccess ? (
-          <p className="t-footnote t-secondary" role="status">
-            {gen.data.checklists_upsert} checklist baru · {gen.data.notifications} notifikasi · {gen.data.period}
-          </p>
-        ) : null}
-        {gen.isError ? (
-          <p className="field__error" role="alert">
-            {gen.error instanceof ApiError ? gen.error.message : "Gagal generate."}
-          </p>
-        ) : null}
+        <p className="t-footnote t-secondary">
+          Pilih kapal untuk ringkasan di bawah, atau buka{" "}
+          <Link to={trackingLink}>matriks pelacakan</Link> per rentang tanggal.
+        </p>
       </section>
 
-      {recap.isLoading ? <p className="t-body t-secondary">Memuat rekapan…</p> : null}
-      {recap.isError ? (
+      {fleetLoading ? (
+        <section className="admin-dashboard-loading" role="status">
+          Memuat status PMS semua kapal…
+        </section>
+      ) : null}
+
+      {fleetError ? (
         <p className="field__error" role="alert">
-          {recap.error instanceof ApiError ? recap.error.message : "Gagal memuat rekapan."}
+          Sebagian data PMS gagal dimuat. Muat ulang halaman atau periksa penugasan kapal.
         </p>
       ) : null}
 
-      {recap.data ? (
-        <div className="table-wrap">
-          <table className="table pms-recap">
-            <thead>
-              <tr>
-                <th className="pms-recap__sticky">Kapal</th>
-                {PMS_MONTH_SHORT.map((m) => (
-                  <th key={m}>{m}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.length === 0 ? (
+      {!fleetLoading && vesselList.length === 0 ? (
+        <section className="admin-dashboard-panel">
+          <div className="admin-panel-empty">
+            <strong>Belum ada kapal aktif</strong>
+            <span>Tambahkan kapal di menu Akun KKM.</span>
+          </div>
+        </section>
+      ) : null}
+
+      {!fleetLoading && filteredRows.length > 0 ? (
+        <section className="admin-dashboard-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <p>Ringkasan</p>
+              <h2>{vesselId ? selectedRow?.vesselName : "Semua kapal"}</h2>
+            </div>
+          </div>
+
+          <div className="table-wrap admin-template-table-wrap">
+            <table className="table admin-template-table">
+              <thead>
                 <tr>
-                  <td colSpan={13}>
-                    <div className="empty stack stack--sm">
-                      <p className="empty__title">Tidak ada baris</p>
-                      <p className="t-body t-secondary">
-                        {dept === "all"
-                          ? "Belum ada kapal aktif atau generate checklist dulu."
-                          : `Tidak ada baris ${pmsDeptLabel(dept)} untuk tahun ini.`}
-                      </p>
-                    </div>
-                  </td>
+                  <th scope="col">Kapal</th>
+                  {(dept === "all" || dept === "engine") && (
+                    <>
+                      <th className="num" scope="col">
+                        Slot E
+                      </th>
+                      <th className="num" scope="col">
+                        Perlu E
+                      </th>
+                      <th className="num" scope="col">
+                        Lewat E
+                      </th>
+                    </>
+                  )}
+                  {(dept === "all" || dept === "deck") && (
+                    <>
+                      <th className="num" scope="col">
+                        Kat. D
+                      </th>
+                      <th className="num" scope="col">
+                        Perlu D
+                      </th>
+                      <th className="num" scope="col">
+                        Lewat D
+                      </th>
+                    </>
+                  )}
                 </tr>
-              ) : (
-                filteredRows.map((row) => (
-                  <tr key={`${row.vessel_id}-${row.department}`}>
-                    <td className="pms-recap__sticky pms-recap__name">
-                      <span className="pms-recap__vessel">{row.vessel_name}</span>
-                      <span className={`badge ${row.department === "engine" ? "badge--info" : "badge--warning"}`}>
-                        {pmsDeptLabel(row.department)}
-                      </span>
-                    </td>
-                    {row.months.map((cell, mi) => (
-                      <td key={`${row.vessel_id}-${row.department}-${mi}`} className="pms-recap__cell">
-                        {cell ? (
-                          <Link
-                            to={`/admin/pms/${cell.checklist_id}`}
-                            className="pms-recap__chip"
-                            title="Lihat detail checklist"
-                          >
-                            <span className="pms-recap__ratio t-num">
-                              {cell.actual}/{cell.plan}
-                            </span>
-                            <span className={`badge ${pmsPercentBadge(cell.percent)}`}>{cell.percent}%</span>
-                          </Link>
-                        ) : (
-                          <span className="t-muted">-</span>
-                        )}
+              </thead>
+              <tbody>
+                {filteredRows.map((row) => {
+                  const err = row.engineError || row.deckError;
+                  return (
+                    <tr key={row.vesselId}>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn--plain admin-table-vessel"
+                          onClick={() => setVesselId(row.vesselId)}
+                        >
+                          {row.vesselName}
+                        </button>
                       </td>
+                      {(dept === "all" || dept === "engine") && (
+                        <>
+                          <td className="num">{row.engineLoading ? "…" : row.engineSlots}</td>
+                          <td className="num">
+                            {err ? "—" : (
+                              <span className={row.engineStats.perlu > 0 ? "badge badge--warning" : "badge"}>
+                                {row.engineStats.perlu}
+                              </span>
+                            )}
+                          </td>
+                          <td className="num">
+                            {err ? "—" : (
+                              <span className={row.engineStats.lewat > 0 ? "badge badge--danger" : "badge"}>
+                                {row.engineStats.lewat}
+                              </span>
+                            )}
+                          </td>
+                        </>
+                      )}
+                      {(dept === "all" || dept === "deck") && (
+                        <>
+                          <td className="num">{row.deckLoading ? "…" : row.deckCategories}</td>
+                          <td className="num">
+                            {err ? "—" : (
+                              <span className={row.deckStats.perlu > 0 ? "badge badge--warning" : "badge"}>
+                                {row.deckStats.perlu}
+                              </span>
+                            )}
+                          </td>
+                          <td className="num">
+                            {err ? "—" : (
+                              <span className={row.deckStats.lewat > 0 ? "badge badge--danger" : "badge"}>
+                                {row.deckStats.lewat}
+                              </span>
+                            )}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {vesselId && selectedEngine && (dept === "all" || dept === "engine") ? (
+        <section className="admin-dashboard-panel">
+          <div className="admin-panel-heading admin-panel-heading--action">
+            <div>
+              <p>Engine</p>
+              <h2>{selectedEngine.vessel_name}</h2>
+            </div>
+            <span className="t-footnote t-muted">
+              {actionableTaskCount(selectedEngine.equipment.flatMap((e) => e.tasks))} perlu dicek
+            </span>
+          </div>
+          {selectedEngine.equipment.length === 0 ? (
+            <div className="admin-panel-empty">
+              <strong>Belum ada slot Engine</strong>
+              <span>Inisialisasi lewat menu PMS per kapal.</span>
+            </div>
+          ) : (
+            <div className="table-wrap admin-template-table-wrap">
+              <table className="table admin-template-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Peralatan</th>
+                    <th scope="col">Tipe</th>
+                    <th className="num" scope="col">
+                      Perlu
+                    </th>
+                    <th className="num" scope="col">
+                      Lewat
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedEngine.equipment.map((eq) => {
+                    const stats = pmsTaskStats(eq.tasks);
+                    return (
+                      <tr key={eq.id}>
+                        <td>{eq.label}</td>
+                        <td>
+                          <span className="t-footnote admin-template-code">{eq.type_code}</span>
+                        </td>
+                        <td className="num">
+                          <span className={stats.perlu > 0 ? "badge badge--warning" : "badge"}>{stats.perlu}</span>
+                        </td>
+                        <td className="num">
+                          <span className={stats.lewat > 0 ? "badge badge--danger" : "badge"}>{stats.lewat}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {vesselId && selectedDeck && (dept === "all" || dept === "deck") ? (
+        <section className="admin-dashboard-panel">
+          <div className="admin-panel-heading admin-panel-heading--action">
+            <div>
+              <p>Deck</p>
+              <h2>{selectedDeck.vessel_name}</h2>
+            </div>
+            <span className="t-footnote t-muted">
+              {actionableTaskCount(selectedDeck.categories.flatMap((c) => c.tasks))} perlu dicek
+            </span>
+          </div>
+          {selectedDeck.categories.length === 0 ? (
+            <div className="admin-panel-empty">
+              <strong>Belum ada kategori Deck aktif</strong>
+              <span>Aktifkan kategori di menu PMS per kapal.</span>
+            </div>
+          ) : (
+            <div className="table-wrap admin-template-table-wrap">
+              <table className="table admin-template-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Kategori</th>
+                    <th className="num" scope="col">
+                      Pekerjaan
+                    </th>
+                    <th className="num" scope="col">
+                      Perlu
+                    </th>
+                    <th className="num" scope="col">
+                      Lewat
+                    </th>
+                    <th scope="col">Contoh status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedDeck.categories.map((cat) => {
+                    const stats = pmsTaskStats(cat.tasks);
+                    const worst =
+                      cat.tasks.find((t) => t.status === "LEWAT" || t.status === "RH_BELUM_ADA") ??
+                      cat.tasks.find((t) => t.status !== "SELESAI");
+                    return (
+                      <tr key={cat.id}>
+                        <td>{cat.label}</td>
+                        <td className="num">{cat.tasks.length}</td>
+                        <td className="num">
+                          <span className={stats.perlu > 0 ? "badge badge--warning" : "badge"}>{stats.perlu}</span>
+                        </td>
+                        <td className="num">
+                          <span className={stats.lewat > 0 ? "badge badge--danger" : "badge"}>{stats.lewat}</span>
+                        </td>
+                        <td>
+                          {worst ? (
+                            <span className={pmsDueStatusBadge(worst.status)}>{worst.status}</span>
+                          ) : (
+                            <span className="badge badge--success">SELESAI</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      <details className="island admin-archive">
+        <summary className="admin-archive__summary">
+          <span className="t-headline">Arsip checklist bulanan (lama)</span>
+          <span className="t-footnote t-secondary">
+            Hanya riwayat; PMS baru memakai Engine/Deck per eksekusi harian.
+          </span>
+        </summary>
+
+        <div className="stack stack--sm admin-archive__body">
+          <div className="row row--between row--wrap">
+            <div className="toolbar toolbar--inline">
+              <label className="field">
+                <span className="field__label">Tahun arsip</span>
+                <select
+                  className="select"
+                  aria-label="Tahun rekapan arsip"
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                >
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <a className="btn btn--plain" href={`/api/pms/recap/export?year=${year}`}>
+              Export CSV
+            </a>
+          </div>
+
+          {recap.isLoading ? <p className="t-footnote t-secondary">Memuat arsip…</p> : null}
+          {recap.isError ? (
+            <p className="field__error" role="alert">
+              {recap.error instanceof ApiError ? recap.error.message : "Gagal memuat arsip."}
+            </p>
+          ) : null}
+
+          {recap.data ? (
+            <div className="table-wrap">
+              <table className="table pms-recap">
+                <thead>
+                  <tr>
+                    <th className="pms-recap__sticky">Kapal</th>
+                    {PMS_MONTH_SHORT.map((m) => (
+                      <th key={m}>{m}</th>
                     ))}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {recapRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={13}>
+                        <p className="t-footnote t-secondary">Tidak ada data arsip untuk filter ini.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    recapRows.map((row) => (
+                      <tr key={`${row.vessel_id}-${row.department}`}>
+                        <td className="pms-recap__sticky pms-recap__name">
+                          <span className="pms-recap__vessel">{row.vessel_name}</span>
+                          <span className={`badge ${row.department === "engine" ? "badge--info" : "badge--warning"}`}>
+                            {pmsDeptLabel(row.department)}
+                          </span>
+                        </td>
+                        {row.months.map((cell, mi) => (
+                          <td key={`${row.vessel_id}-${row.department}-${mi}`} className="pms-recap__cell">
+                            {cell ? (
+                              <Link
+                                to={`/admin/pms/${cell.checklist_id}`}
+                                className="pms-recap__chip"
+                                title="Detail checklist lama"
+                              >
+                                <span className="pms-recap__ratio t-num">
+                                  {cell.actual}/{cell.plan}
+                                </span>
+                                <span className={`badge ${pmsPercentBadge(cell.percent)}`}>{cell.percent}%</span>
+                              </Link>
+                            ) : (
+                              <span className="t-muted">-</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </details>
     </AdminShell>
   );
 }

@@ -36,11 +36,15 @@ Prioritas, bukan jadwal. Pecah per vertical slice: satu kemampuan yang berfungsi
 
 ## Epic 3: PMS
 
-- [ ] Template PMS Engine dan Deck, salin ke kapal. (MD-4, PM-1, PM-7)
-- [ ] Jatuh tempo kalender dan jam. (PM-2, PM-5)
+- [x] Template PMS Engine (bukan Deck), seed + vessel_equipment. (PM-1 Engine, PM-7 sebagian; ADR-0012)
+- [x] Jatuh tempo kalender dan jam (due on read, tanpa UI). (PM-2, PM-5)
+- [x] UI/API eksekusi dan tampilan status Engine untuk KKM, dikelompokkan per peralatan dan interval.
+- [x] PMS Deck: 21 kategori, 84 pekerjaan eksternal, interval kalender, dan checklist KKM.
+- [ ] Ganti job bulanan ke notifikasi ringkasan due Engine. (ADR-0012)
+- [x] Template PMS Deck berlaku untuk semua kapal melalui importer eksternal. (MD-4, PM-1 Deck)
 - [ ] Centang di Daily Report mencatat selesai. (DR-3, PM-3)
 - [ ] Matriks PMS per kapal per bulan. (PM-4)
-- [ ] Perawatan di luar Daily Report. (PM-6)
+- [ ] Perawatan di luar Daily Report + foto. (PM-6)
 - [ ] Rekap kepatuhan PMS. (PM-8)
 
 ## Epic 4: OVMS Purifier (menunggu Q-2)

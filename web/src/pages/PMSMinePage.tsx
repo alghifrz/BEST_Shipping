@@ -1,32 +1,26 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchMe, logout } from "../api/auth";
 import { ApiError } from "../api/client";
-import {
-  fetchMyPMSChecklists,
-  fetchNotifications,
-  markNotificationRead,
-  PMS_STATUS_LABELS,
-  pmsStatusBadge,
-} from "../api/pms";
+import { fetchDeckOverview, fetchEngineOverview } from "../api/pms";
 import { AppChrome } from "../components/AppChrome";
+import { actionableTaskCount } from "../lib/pms";
 
 export function PMSMinePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: fetchMe, retry: false });
-  const notifs = useQuery({
-    queryKey: ["notifications"],
-    queryFn: fetchNotifications,
+  const engine = useQuery({
+    queryKey: ["pms", "engine"],
+    queryFn: () => fetchEngineOverview(),
     enabled: me.data?.role === "kkm",
   });
-  const mine = useQuery({
-    queryKey: ["pms", "mine"],
-    queryFn: fetchMyPMSChecklists,
+  const deck = useQuery({
+    queryKey: ["pms", "deck"],
+    queryFn: () => fetchDeckOverview(),
     enabled: me.data?.role === "kkm",
   });
-
   useEffect(() => {
     if (me.error instanceof ApiError && me.error.code === "unauthorized") {
       navigate("/masuk", { replace: true });
@@ -36,11 +30,6 @@ export function PMSMinePage() {
   useEffect(() => {
     if (me.data?.role === "admin") navigate("/admin/pms", { replace: true });
   }, [me.data, navigate]);
-
-  const markRead = useMutation({
-    mutationFn: markNotificationRead,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
-  });
 
   async function onLogout() {
     await logout();
@@ -58,85 +47,86 @@ export function PMSMinePage() {
     );
   }
 
+  const engineTasks = engine.data?.equipment.flatMap((item) => item.tasks) ?? [];
+  const deckTasks = deck.data?.categories.flatMap((item) => item.tasks) ?? [];
+  const engineDue = actionableTaskCount(engineTasks);
+  const deckDue = actionableTaskCount(deckTasks);
+  const totalDue = engineDue + deckDue;
+  const isLoading = engine.isLoading || deck.isLoading;
+  const hasError = engine.isError || deck.isError;
+  const vesselName = engine.data?.vessel_name ?? deck.data?.vessel_name;
+
   return (
     <AppChrome me={me.data} onLogout={onLogout}>
-      <header className="stack stack--sm">
-        <p className="t-caption t-muted">Perawatan bulanan</p>
-        <h1 className="t-title-1">Checklist PMS</h1>
-        <p className="t-subhead t-secondary">Notifikasi dan daftar checklist kapal Anda.</p>
+      <header className="pms-hub-hero">
+        <div className="pms-hub-hero__copy">
+          <p className="pms-hub-hero__eyebrow">{vesselName ?? "Perawatan kapal"}</p>
+          <h1>PMS</h1>
+          <p>Pilih area kerja dan selesaikan pemeriksaan yang sudah jatuh tempo.</p>
+        </div>
+        <div className="pms-hub-hero__metric" aria-live="polite">
+          <strong className="t-num">{isLoading ? "…" : totalDue}</strong>
+          <span>{totalDue === 0 && !isLoading ? "semua selesai" : "perlu dicek"}</span>
+        </div>
       </header>
 
-      <section className="stack stack--sm">
-        <p className="list-header">Notifikasi</p>
-        {notifs.data && notifs.data.items.length === 0 ? (
-          <div className="island">
-            <p className="t-body t-secondary">Belum ada notifikasi.</p>
+      {hasError ? (
+        <div className="pms-hub-notice" role="alert">
+          <div>
+            <p className="pms-hub-notice__title">Status belum dapat diperbarui</p>
+            <p>Coba lagi untuk melihat jumlah pekerjaan terbaru.</p>
           </div>
-        ) : null}
-        {notifs.data?.items.map((n) => (
-          <div key={n.id} className={`banner${n.is_read ? "" : " island--elevated"}`}>
-            <span className="banner__dot" aria-hidden="true" />
-            <div className="stack stack--sm" style={{ flex: 1 }}>
-              <p className="banner__title">{n.title}</p>
-              <p className="banner__body">{n.body}</p>
-              <div className="row row--wrap">
-                {n.kind === "daily_missing" ? (
-                  <Link
-                    to="/laporan"
-                    className="btn btn--tinted"
-                    onClick={() => {
-                      if (!n.is_read) markRead.mutate(n.id);
-                    }}
-                  >
-                    Isi laporan harian
-                  </Link>
-                ) : n.ref_id ? (
-                  <Link
-                    to={`/pms/${n.ref_id}`}
-                    className="btn btn--tinted"
-                    onClick={() => {
-                      if (!n.is_read) markRead.mutate(n.id);
-                    }}
-                  >
-                    Buka checklist
-                  </Link>
-                ) : null}
-                {!n.is_read ? (
-                  <button type="button" className="btn btn--plain" onClick={() => markRead.mutate(n.id)}>
-                    Tandai dibaca
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        ))}
-      </section>
+          <button
+            type="button"
+            className="btn btn--tinted"
+            onClick={() => {
+              engine.refetch();
+              deck.refetch();
+            }}
+          >
+            Muat ulang
+          </button>
+        </div>
+      ) : null}
 
-      <section className="stack stack--sm">
-        <p className="list-header">Riwayat checklist</p>
-        {mine.data && mine.data.items.length === 0 ? (
-          <div className="island empty">
-            <p className="empty__title">Belum ada checklist</p>
-            <p className="t-body t-secondary">Checklist muncul setiap tanggal 1 (atau setelah seed/generate).</p>
-          </div>
-        ) : null}
-        {mine.data && mine.data.items.length > 0 ? (
-          <div className="list">
-            {mine.data.items.map((c) => (
-              <Link key={c.id} to={`/pms/${c.id}`} className="list__row">
-                <div className="stack stack--sm" style={{ flex: 1, minWidth: 0 }}>
-                  <span className="list__title">
-                    {c.period} · {c.department === "engine" ? "Engine" : c.department === "deck" ? "Deck" : c.department}
-                  </span>
-                  <span className="list__detail">{c.vessel_name}</span>
-                </div>
-                <span className={pmsStatusBadge(c.status)}>
-                  {PMS_STATUS_LABELS[c.status] ?? c.status}
-                </span>
-              </Link>
-            ))}
-          </div>
-        ) : null}
+      <section className="pms-hub-section">
+        <div className="pms-hub-section__heading">
+          <h2>Pilih departemen</h2>
+          <span>36 kategori</span>
+        </div>
+        <div className="pms-hub-grid">
+          <Link to="/pms/engine" className="pms-hub-card pms-hub-card--engine">
+            <span className="pms-hub-card__mark" aria-hidden="true">ME</span>
+            <div className="pms-hub-card__copy">
+              <p className="pms-hub-card__kicker">15 kategori</p>
+              <h3>Engine</h3>
+              <p>Mesin utama, bantu, pompa, dan perlengkapan engine.</p>
+            </div>
+            <div className="pms-hub-card__footer">
+              <span>
+                <strong className="t-num">{engine.isLoading ? "…" : engineDue}</strong>
+                {" "}perlu dicek
+              </span>
+              <span className="pms-hub-card__open">Buka</span>
+            </div>
+          </Link>
+
+          <Link to="/pms/deck" className="pms-hub-card pms-hub-card--deck">
+            <span className="pms-hub-card__mark" aria-hidden="true">DK</span>
+            <div className="pms-hub-card__copy">
+              <p className="pms-hub-card__kicker">21 kategori</p>
+              <h3>Deck</h3>
+              <p>Area dek, keselamatan, navigasi, dan perlengkapan kapal.</p>
+            </div>
+            <div className="pms-hub-card__footer">
+              <span>
+                <strong className="t-num">{deck.isLoading ? "…" : deckDue}</strong>
+                {" "}perlu dicek
+              </span>
+              <span className="pms-hub-card__open">Buka</span>
+            </div>
+          </Link>
+        </div>
       </section>
     </AppChrome>
   );

@@ -55,6 +55,103 @@ export type NotificationItem = {
   created_at: string;
 };
 
+export type EngineTask = {
+  id: string;
+  title: string;
+  interval_kind: "DAILY" | "WEEKLY" | "WEEKS" | "MONTHLY" | "MONTHS" | "HOURS";
+  interval_value: number | null;
+  status: string;
+  last_done_on: string | null;
+  last_rh_at_done: number | null;
+  current_rh: number | null;
+  next_due_on: string | null;
+  next_due_rh: number | null;
+  last_execution_id: string | null;
+};
+
+export type EngineEquipment = {
+  id: string;
+  vessel_id: string;
+  label: string;
+  type_code: string;
+  position: string | null;
+  is_active: boolean;
+  sort_order: number;
+  tasks: EngineTask[];
+};
+
+export type EngineOverview = {
+  vessel_id: string;
+  vessel_name: string;
+  equipment: EngineEquipment[];
+};
+
+export type DeckCategory = {
+  id: string;
+  vessel_id: string;
+  label: string;
+  sort_order: number;
+  tasks: EngineTask[];
+};
+
+export type DeckOverview = {
+  vessel_id: string;
+  vessel_name: string;
+  categories: DeckCategory[];
+};
+
+export function fetchEngineOverview(vesselID?: string): Promise<EngineOverview> {
+  const query = vesselID ? `?vessel_id=${encodeURIComponent(vesselID)}` : "";
+  return apiFetch(`/api/pms/engine${query}`);
+}
+
+export function completeEngineTask(input: {
+  vessel_equipment_id: string;
+  task_template_id: string;
+  done_on: string;
+  rh_at_done: number | null;
+  note: string;
+}): Promise<EngineOverview> {
+  return apiFetch("/api/pms/engine/executions", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function fetchDeckOverview(vesselID?: string): Promise<DeckOverview> {
+  const query = vesselID ? `?vessel_id=${encodeURIComponent(vesselID)}` : "";
+  return apiFetch(`/api/pms/deck${query}`);
+}
+
+export function completeDeckTask(input: {
+  vessel_equipment_id: string;
+  task_template_id: string;
+}): Promise<DeckOverview> {
+  return apiFetch("/api/pms/deck/executions", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export type CategoryTaskInput = {
+  task_template_id: string;
+  checked: boolean;
+};
+
+export function saveEngineCategory(equipmentID: string, items: CategoryTaskInput[]): Promise<EngineOverview> {
+  return apiFetch(`/api/pms/engine/categories/${equipmentID}`, {
+    method: "PUT",
+    body: JSON.stringify({ items }),
+  });
+}
+
+export function saveDeckCategory(categoryID: string, items: CategoryTaskInput[]): Promise<DeckOverview> {
+  return apiFetch(`/api/pms/deck/categories/${categoryID}`, {
+    method: "PUT",
+    body: JSON.stringify({ items }),
+  });
+}
+
 export const PMS_STATUS_LABELS: Record<string, string> = {
   created: "Belum dibuka",
   partial: "Sebagian",

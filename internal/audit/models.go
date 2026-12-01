@@ -109,7 +109,27 @@ type PmsChecklistItem struct {
 	Notes        string
 }
 
-type PmsTaskTemplate struct {
+type PmsEquipmentType struct {
+	ID         string
+	Code       string
+	Name       string
+	CreatedAt  time.Time
+	Department string
+}
+
+type PmsExecution struct {
+	ID                string
+	VesselEquipmentID string
+	TaskTemplateID    string
+	DoneOn            time.Time
+	RhAtDone          sql.NullString
+	Note              string
+	DoneByUserID      *string
+	CreatedAt         time.Time
+	VoidedAt          sql.NullTime
+}
+
+type PmsMonthlyTaskTemplate struct {
 	ID         string
 	Code       string
 	Title      string
@@ -118,6 +138,20 @@ type PmsTaskTemplate struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	Department string
+}
+
+type PmsTaskTemplate struct {
+	ID              string
+	EquipmentTypeID string
+	Title           string
+	IntervalKind    string
+	IntervalValue   sql.NullInt32
+	SortOrder       int32
+	IsAdvisory      bool
+	IsActive        bool
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Code            sql.NullString
 }
 
 type Session struct {
@@ -161,6 +195,18 @@ type VesselDailyChecklistItem struct {
 	IsActive  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type VesselEquipment struct {
+	ID                  string
+	VesselID            string
+	EquipmentTypeID     string
+	Label               string
+	Position            sql.NullString
+	IsActive            bool
+	RhSourceEquipmentID *string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 type VesselPmsTaskItem struct {

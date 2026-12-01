@@ -16,11 +16,11 @@ import (
 )
 
 var (
-	ErrValidation   = errors.New("validation")
-	ErrForbidden    = errors.New("forbidden")
-	ErrNotFound     = errors.New("not found")
-	ErrNoVessel     = errors.New("no vessel assigned")
-	ErrRHWarnings   = errors.New("rh_warnings")
+	ErrValidation = errors.New("validation")
+	ErrForbidden  = errors.New("forbidden")
+	ErrNotFound   = errors.New("not found")
+	ErrNoVessel   = errors.New("no vessel assigned")
+	ErrRHWarnings = errors.New("rh_warnings")
 )
 
 // RHWarningsError carries soft RH checks that require explicit confirmation.
@@ -459,6 +459,55 @@ func (s *Service) GetPreviousRH(ctx context.Context, actor auth.Principal, vesse
 		RhAe2:      strPtr(row.RhAe2),
 		RhAe3:      strPtr(row.RhAe3),
 	}, nil
+}
+
+// CurrentRH returns the latest RH for a PMS equipment slot (implements pms.CurrentRHReader).
+// kind: MAIN_ENGINE | AUX_ENGINE; position: PORT | STARBOARD | NO_1 | NO_2 | NO_3.
+func (s *Service) CurrentRH(ctx context.Context, vesselID, kind, position string) (*float64, error) {
+	q, err := s.q(s.db)
+	if err != nil {
+		return nil, err
+	}
+	row, err := q.GetLatestDailyRH(ctx, vesselID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var raw sql.NullString
+	switch kind {
+	case "MAIN_ENGINE":
+		switch position {
+		case "PORT":
+			raw = row.RhMeP
+		case "STARBOARD":
+			raw = row.RhMeS
+		default:
+			return nil, nil
+		}
+	case "AUX_ENGINE":
+		switch position {
+		case "NO_1":
+			raw = row.RhAe1
+		case "NO_2":
+			raw = row.RhAe2
+		case "NO_3":
+			raw = row.RhAe3
+		default:
+			return nil, nil
+		}
+	default:
+		return nil, nil
+	}
+	if !raw.Valid || strings.TrimSpace(raw.String) == "" {
+		return nil, nil
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(raw.String), 64)
+	if err != nil {
+		return nil, nil
+	}
+	return &v, nil
 }
 
 func (s *Service) checkRHWarnings(ctx context.Context, vesselID string, reportDate time.Time, in SubmitInput) ([]string, error) {

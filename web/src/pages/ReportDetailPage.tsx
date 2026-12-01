@@ -36,6 +36,15 @@ function Shell({
   );
 }
 
+function machineStatusBadge(value: string) {
+  const cls = value === "baik" ? "badge badge--success" : "badge badge--danger";
+  return <span className={cls}>{STATUS_LABELS[value] ?? value}</span>;
+}
+
+function rhValue(value: string | null) {
+  return value?.trim() ? value : "—";
+}
+
 export function ReportDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -75,79 +84,111 @@ export function ReportDetailPage() {
     return (
       <main className="container page">
         <div className="island">
-          <p className="t-body t-secondary">Memuat…</p>
+          <p className="t-footnote t-secondary">Memuat…</p>
         </div>
       </main>
     );
   }
 
-  const backTo = me.data.role === "admin" ? "/admin/laporan" : "/riwayat";
+  const report = detail.data;
 
   return (
     <Shell me={me.data} onLogout={onLogout}>
-      <p>
-        <Link to={backTo} className="btn btn--plain" style={{ paddingInline: 0 }}>
-          ← Kembali
-        </Link>
-      </p>
-
-      {detail.isLoading ? <p className="t-body t-secondary">Memuat…</p> : null}
+      {detail.isLoading ? (
+        <p className="t-footnote t-secondary">Memuat laporan…</p>
+      ) : null}
       {detail.isError ? (
         <p className="field__error" role="alert">
           {detail.error instanceof ApiError ? detail.error.message : "Gagal memuat laporan."}
         </p>
       ) : null}
 
-      {detail.data ? (
-        <>
-          <header className="stack stack--sm">
-            <p className="t-caption t-muted">Laporan cek harian PM</p>
-            <h1 className="t-title-1">{detail.data.vessel_name}</h1>
-            <p className="t-subhead t-secondary">
-              {detail.data.report_date}
-              {detail.data.check_time ? ` · ${detail.data.check_time}` : ""}
+      {report ? (
+        <div className="daily-form report-detail">
+          <header className="daily-page-header">
+            <p>Laporan cek harian · {report.report_date}</p>
+            <h1>{report.vessel_name}</h1>
+            <p>
+              {report.check_time ? `Pemeriksaan pukul ${report.check_time}` : "Waktu pemeriksaan tidak dicatat"}
+              {report.barge_name ? ` · Tongkang ${report.barge_name}` : ""}
             </p>
-            {detail.data.barge_name ? (
-              <p className="t-body t-secondary">Tongkang: {detail.data.barge_name}</p>
-            ) : null}
-            <p className="t-body t-secondary">Dibuat oleh: {detail.data.inspector_name}</p>
-            <span className={opsBadgeClass(detail.data.operational_status)}>
-              {OPS_LABELS[detail.data.operational_status] ?? detail.data.operational_status}
-            </span>
+            <div className="daily-page-header__meta">
+              <span className={opsBadgeClass(report.operational_status)}>
+                {OPS_LABELS[report.operational_status] ?? report.operational_status}
+              </span>
+              <span className="t-footnote t-secondary">oleh {report.inspector_name}</span>
+            </div>
           </header>
 
-          <section className="island stack stack--sm">
-            <p className="t-caption t-muted">Kondisi operasional</p>
-            <p className="t-body">
-              ME: {STATUS_LABELS[detail.data.status_me] ?? detail.data.status_me}
-            </p>
-            <p className="t-body">
-              AE: {STATUS_LABELS[detail.data.status_ae] ?? detail.data.status_ae}
-            </p>
-            <p className="t-body">
-              Steering: {STATUS_LABELS[detail.data.status_steering] ?? detail.data.status_steering}
-            </p>
-            {detail.data.remarks ? (
-              <p className="t-body t-secondary">Keterangan: {detail.data.remarks}</p>
+          <section className="daily-form-card daily-form-section" aria-labelledby="report-machines">
+            <div className="daily-section-heading">
+              <div>
+                <p>Kondisi</p>
+                <h2 id="report-machines">Mesin dan kemudi</h2>
+              </div>
+            </div>
+            <div className="report-machine-grid">
+              <div className="report-machine-cell">
+                <span>ME</span>
+                {machineStatusBadge(report.status_me)}
+              </div>
+              <div className="report-machine-cell">
+                <span>AE</span>
+                {machineStatusBadge(report.status_ae)}
+              </div>
+              <div className="report-machine-cell">
+                <span>Kemudi</span>
+                {machineStatusBadge(report.status_steering)}
+              </div>
+            </div>
+            {report.remarks ? (
+              <p className="report-remarks">{report.remarks}</p>
             ) : null}
-            <p className="t-body t-secondary">
-              RH: ME/P {detail.data.rh_me_p ?? "-"} · ME/S {detail.data.rh_me_s ?? "-"} · AE/P{" "}
-              {detail.data.rh_ae_1 ?? "-"} · AE/S {detail.data.rh_ae_2 ?? "-"}
-            </p>
           </section>
 
-          <section className="stack stack--sm">
-            <p className="list-header">Bagian dicek</p>
+          <section className="daily-form-card daily-form-section" aria-labelledby="report-rh">
+            <div className="daily-section-heading">
+              <div>
+                <p>Opsional</p>
+                <h2 id="report-rh">Running hours</h2>
+              </div>
+            </div>
+            <div className="report-kv report-kv--rh">
+              <div className="report-kv__rh">
+                <span className="report-kv__label">ME/P</span>
+                <span className="report-kv__value t-num">{rhValue(report.rh_me_p)}</span>
+              </div>
+              <div className="report-kv__rh">
+                <span className="report-kv__label">ME/S</span>
+                <span className="report-kv__value t-num">{rhValue(report.rh_me_s)}</span>
+              </div>
+              <div className="report-kv__rh">
+                <span className="report-kv__label">AE/P</span>
+                <span className="report-kv__value t-num">{rhValue(report.rh_ae_1)}</span>
+              </div>
+              <div className="report-kv__rh">
+                <span className="report-kv__label">AE/S</span>
+                <span className="report-kv__value t-num">{rhValue(report.rh_ae_2)}</span>
+              </div>
+            </div>
+          </section>
+
+          <section className="daily-form-section" aria-labelledby="report-checklist">
+            <div className="daily-section-heading">
+              <div>
+                <p>Checklist</p>
+                <h2 id="report-checklist">Bagian dicek</h2>
+              </div>
+              <span className="t-footnote t-muted">{report.items.length} item</span>
+            </div>
             <div className="list">
-              {detail.data.items.map((it, idx) => (
+              {report.items.map((it, idx) => (
                 <div key={it.code} className="list__row list__row--stack">
-                  <div className="row row--between">
+                  <div className="row row--between row--start">
                     <span className="list__title">
-                      {idx + 1}. {it.label}
+                      <span className="report-checklist__num">{idx + 1}.</span> {it.label}
                     </span>
-                    <span className={it.value === "baik" ? "badge badge--success" : "badge badge--danger"}>
-                      {STATUS_LABELS[it.value] ?? it.value}
-                    </span>
+                    {machineStatusBadge(it.value)}
                   </div>
                   {it.remarks ? <span className="list__detail">{it.remarks}</span> : null}
                 </div>
@@ -155,19 +196,26 @@ export function ReportDetailPage() {
             </div>
           </section>
 
-          <section className="island stack stack--sm">
-            <p className="t-caption t-muted">Foto bukti</p>
-            {(detail.data.photos ?? []).length === 0 ? (
+          <section className="daily-form-card daily-form-section" aria-labelledby="report-photos">
+            <div className="daily-section-heading">
+              <div>
+                <p>Bukti</p>
+                <h2 id="report-photos">Foto lampiran</h2>
+              </div>
+            </div>
+            {(report.photos ?? []).length === 0 ? (
               <p className="t-footnote t-secondary">Belum ada foto.</p>
             ) : (
-              <div className="row row--wrap">
-                {(detail.data.photos ?? []).map((p) => (
-                  <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
-                    <img
-                      src={p.url}
-                      alt={p.original_name || "foto"}
-                      style={{ width: "6.5rem", height: "6.5rem", objectFit: "cover", borderRadius: "12px" }}
-                    />
+              <div className="report-photo-grid">
+                {(report.photos ?? []).map((p) => (
+                  <a
+                    key={p.id}
+                    className="report-photo-thumb"
+                    href={p.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <img src={p.url} alt={p.original_name || "Foto lampiran"} />
                   </a>
                 ))}
               </div>
@@ -175,7 +223,7 @@ export function ReportDetailPage() {
             {me.data.role === "kkm" ? (
               <div className="field">
                 <label className="field__label" htmlFor="photo">
-                  Unggah foto (JPEG/PNG/WebP, maks 8 MB)
+                  Unggah foto (JPEG/PNG/WebP, maks. 8 MB)
                 </label>
                 <input
                   id="photo"
@@ -199,11 +247,13 @@ export function ReportDetailPage() {
           </section>
 
           {me.data.role === "kkm" ? (
-            <Link to="/laporan" className="btn btn--block">
-              Edit / kirim ulang hari ini
-            </Link>
+            <div className="report-detail-actions">
+              <Link to="/laporan" className="btn btn--tinted btn--block">
+                Edit atau kirim ulang hari ini
+              </Link>
+            </div>
           ) : null}
-        </>
+        </div>
       ) : null}
     </Shell>
   );
