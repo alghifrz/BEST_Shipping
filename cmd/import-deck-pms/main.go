@@ -12,10 +12,11 @@ import (
 	"strconv"
 	"strings"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
+
 	"github.com/diuk-solution/best-fleet/internal/platform/config"
 	"github.com/diuk-solution/best-fleet/internal/platform/db"
 	"github.com/diuk-solution/best-fleet/internal/pms"
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func main() {

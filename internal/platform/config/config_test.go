@@ -36,14 +36,14 @@ func TestLoadProductionDefaultsSecure(t *testing.T) {
 
 func TestLoadErrors(t *testing.T) {
 	cases := map[string]map[string]string{
-		"missing database":      {},
-		"bad env":               {"DATABASE_URL": "x", "APP_ENV": "prod"},
-		"bad ttl":               {"DATABASE_URL": "x", "SESSION_TTL": "soon"},
-		"short ttl":             {"DATABASE_URL": "x", "SESSION_TTL": "10s"},
-		"insecure prod cookie":  {"DATABASE_URL": "x", "APP_ENV": "production", "COOKIE_SECURE": "false"},
-		"bad log format":        {"DATABASE_URL": "x", "LOG_FORMAT": "xml"},
-		"bad log level":         {"DATABASE_URL": "x", "LOG_LEVEL": "trace"},
-		"bad cookie bool":       {"DATABASE_URL": "x", "COOKIE_SECURE": "maybe"},
+		"missing database":     {},
+		"bad env":              {"DATABASE_URL": "x", "APP_ENV": "prod"},
+		"bad ttl":              {"DATABASE_URL": "x", "SESSION_TTL": "soon"},
+		"short ttl":            {"DATABASE_URL": "x", "SESSION_TTL": "10s"},
+		"insecure prod cookie": {"DATABASE_URL": "x", "APP_ENV": "production", "COOKIE_SECURE": "false"},
+		"bad log format":       {"DATABASE_URL": "x", "LOG_FORMAT": "xml"},
+		"bad log level":        {"DATABASE_URL": "x", "LOG_LEVEL": "trace"},
+		"bad cookie bool":      {"DATABASE_URL": "x", "COOKIE_SECURE": "maybe"},
 	}
 	for name, m := range cases {
 		if _, err := Load(env(m)); err == nil {

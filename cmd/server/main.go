@@ -6,8 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/http"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -15,16 +15,17 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	_ "github.com/jackc/pgx/v5/stdlib"
+
 	"github.com/diuk-solution/best-fleet/internal/auth"
 	"github.com/diuk-solution/best-fleet/internal/dailyreport"
 	"github.com/diuk-solution/best-fleet/internal/master"
-	"github.com/diuk-solution/best-fleet/internal/pms"
 	"github.com/diuk-solution/best-fleet/internal/platform/config"
 	"github.com/diuk-solution/best-fleet/internal/platform/db"
 	"github.com/diuk-solution/best-fleet/internal/platform/httpx"
 	"github.com/diuk-solution/best-fleet/internal/platform/logging"
-	"github.com/go-chi/chi/v5"
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/diuk-solution/best-fleet/internal/pms"
 )
 
 func main() {

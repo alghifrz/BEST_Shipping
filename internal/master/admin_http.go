@@ -5,9 +5,10 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/diuk-solution/best-fleet/internal/auth"
 	"github.com/diuk-solution/best-fleet/internal/platform/httpx"
-	"github.com/go-chi/chi/v5"
 )
 
 func RegisterAdmin(r chi.Router, authSvc *auth.Service, svc *Service) {

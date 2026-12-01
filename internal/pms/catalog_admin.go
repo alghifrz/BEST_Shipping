@@ -8,14 +8,14 @@ import (
 )
 
 type PMSTemplateTaskDTO struct {
-	ID             string  `json:"id"`
-	Code           string  `json:"code"`
-	Title          string  `json:"title"`
-	IntervalKind   string  `json:"interval_kind"`
-	IntervalValue  *int32  `json:"interval_value"`
-	SortOrder      int32   `json:"sort_order"`
-	IsAdvisory     bool    `json:"is_advisory"`
-	IsActive       bool    `json:"is_active"`
+	ID            string `json:"id"`
+	Code          string `json:"code"`
+	Title         string `json:"title"`
+	IntervalKind  string `json:"interval_kind"`
+	IntervalValue *int32 `json:"interval_value"`
+	SortOrder     int32  `json:"sort_order"`
+	IsAdvisory    bool   `json:"is_advisory"`
+	IsActive      bool   `json:"is_active"`
 }
 
 type PMSTemplateCategoryDTO struct {

@@ -3,9 +3,10 @@ package master
 import (
 	"net/http"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/diuk-solution/best-fleet/internal/auth"
 	"github.com/diuk-solution/best-fleet/internal/platform/httpx"
-	"github.com/go-chi/chi/v5"
 )
 
 func Register(r chi.Router, authSvc *auth.Service, svc *Service) {

@@ -88,16 +88,6 @@ func lastExecutionOnOrBefore(execs []time.Time, day time.Time) (*time.Time, *flo
 	return last, nil
 }
 
-func rhAtDoneOn(execs []time.Time, rh map[string]float64, lastDone *time.Time) *float64 {
-	if lastDone == nil {
-		return nil
-	}
-	if v, ok := rh[lastDone.Format("2006-01-02")]; ok {
-		return &v
-	}
-	return nil
-}
-
 func buildDayCells(
 	days []time.Time,
 	h *taskExecHistory,

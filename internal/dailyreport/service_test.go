@@ -7,11 +7,12 @@ import (
 	"testing"
 	"time"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
+
 	"github.com/diuk-solution/best-fleet/internal/auth"
 	"github.com/diuk-solution/best-fleet/internal/dailyreport"
 	"github.com/diuk-solution/best-fleet/internal/master"
 	platformdb "github.com/diuk-solution/best-fleet/internal/platform/db"
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func openTestDB(t *testing.T) *sql.DB {

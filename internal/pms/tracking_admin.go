@@ -28,13 +28,13 @@ type PMSTrackingRowDTO struct {
 }
 
 type VesselPMSTrackingDTO struct {
-	VesselID     string              `json:"vessel_id"`
-	VesselName   string              `json:"vessel_name"`
-	FromDate     string              `json:"from_date"`
-	ToDate       string              `json:"to_date"`
-	Department   string              `json:"department"`
-	ColumnDays   []string            `json:"column_days"`
-	Items        []PMSTrackingRowDTO `json:"items"`
+	VesselID   string              `json:"vessel_id"`
+	VesselName string              `json:"vessel_name"`
+	FromDate   string              `json:"from_date"`
+	ToDate     string              `json:"to_date"`
+	Department string              `json:"department"`
+	ColumnDays []string            `json:"column_days"`
+	Items      []PMSTrackingRowDTO `json:"items"`
 }
 
 func parseWIBDate(s string) (time.Time, error) {
@@ -114,13 +114,13 @@ func (s *Service) VesselPMSTrackingAdmin(
 	execByTask := indexExecutionsByTask(allExecs)
 
 	out := &VesselPMSTrackingDTO{
-		VesselID:     vessel.ID,
-		VesselName:   vessel.Name,
-		FromDate:     from.Format("2006-01-02"),
-		ToDate:       to.Format("2006-01-02"),
-		Department:   dept,
-		ColumnDays:   columnDays,
-		Items:        make([]PMSTrackingRowDTO, 0),
+		VesselID:   vessel.ID,
+		VesselName: vessel.Name,
+		FromDate:   from.Format("2006-01-02"),
+		ToDate:     to.Format("2006-01-02"),
+		Department: dept,
+		ColumnDays: columnDays,
+		Items:      make([]PMSTrackingRowDTO, 0),
 	}
 
 	appendRow := func(

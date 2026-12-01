@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"os"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
+
 	"github.com/diuk-solution/best-fleet/internal/auth"
 	"github.com/diuk-solution/best-fleet/internal/master"
 	"github.com/diuk-solution/best-fleet/internal/platform/config"
 	"github.com/diuk-solution/best-fleet/internal/platform/db"
 	"github.com/diuk-solution/best-fleet/internal/platform/logging"
 	"github.com/diuk-solution/best-fleet/internal/pms"
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func main() {

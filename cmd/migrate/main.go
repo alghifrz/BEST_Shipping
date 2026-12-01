@@ -9,6 +9,7 @@ import (
 	"github.com/diuk-solution/best-fleet/internal/platform/config"
 	"github.com/diuk-solution/best-fleet/internal/platform/db"
 	"github.com/diuk-solution/best-fleet/migrations"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 )

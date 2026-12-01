@@ -67,30 +67,6 @@ func (s *Service) EnsureVesselPMSTasks(ctx context.Context, vesselID string) err
 	})
 }
 
-func (s *Service) activeTasksForVesselDept(ctx context.Context, vesselID, dept string) ([]VesselPMSTaskDTO, error) {
-	if err := s.EnsureVesselPMSTasks(ctx, vesselID); err != nil {
-		return nil, err
-	}
-	q, err := s.q(s.db)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := q.ListActiveVesselPMSTasksByDept(ctx, ListActiveVesselPMSTasksByDeptParams{
-		VesselID: vesselID, Department: dept,
-	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]VesselPMSTaskDTO, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, VesselPMSTaskDTO{
-			Code: r.Code, Title: r.Title, Department: r.Department,
-			Order: r.SortOrder, IsActive: r.IsActive,
-		})
-	}
-	return out, nil
-}
-
 func (s *Service) GetVesselPMSTasksAdmin(ctx context.Context, actor auth.Principal, vesselID string) ([]VesselPMSTaskDTO, error) {
 	if actor.Role != auth.RoleAdmin {
 		return nil, ErrForbidden

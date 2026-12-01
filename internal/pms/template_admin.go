@@ -27,13 +27,13 @@ type UpdatePMSCategoryInput struct {
 }
 
 type SavePMSTaskTemplateInput struct {
-	EquipmentTypeID string  `json:"equipment_type_id"`
-	Title           string  `json:"title"`
-	Code            string  `json:"code"`
-	IntervalKind    string  `json:"interval_kind"`
-	IntervalValue   *int32  `json:"interval_value"`
-	IsAdvisory      bool    `json:"is_advisory"`
-	IsActive        bool    `json:"is_active"`
+	EquipmentTypeID string `json:"equipment_type_id"`
+	Title           string `json:"title"`
+	Code            string `json:"code"`
+	IntervalKind    string `json:"interval_kind"`
+	IntervalValue   *int32 `json:"interval_value"`
+	IsAdvisory      bool   `json:"is_advisory"`
+	IsActive        bool   `json:"is_active"`
 }
 
 type UpdatePMSTaskTemplateInput struct {
@@ -123,10 +123,10 @@ func (s *Service) CreatePMSCategory(ctx context.Context, actor auth.Principal, i
 			ActorUserID: &actor.UserID,
 			ActorLabel:  actor.DisplayName,
 			Action:      "pms_equipment_type.create",
-			EntityType: "pms_equipment_type",
-			EntityID:   row.ID,
-			NewValue:   mustJSON(map[string]any{"code": code, "name": name, "department": dept}),
-			Source:     "admin_ui",
+			EntityType:  "pms_equipment_type",
+			EntityID:    row.ID,
+			NewValue:    mustJSON(map[string]any{"code": code, "name": name, "department": dept}),
+			Source:      "admin_ui",
 		})
 	})
 	if err != nil {
@@ -163,14 +163,14 @@ func (s *Service) UpdatePMSCategory(ctx context.Context, actor auth.Principal, c
 			return updErr
 		}
 		return audit.Record(ctx, tx, audit.Entry{
-			ActorUserID:    &actor.UserID,
-			ActorLabel: actor.DisplayName,
-			Action:     "pms_equipment_type.update",
-			EntityType: "pms_equipment_type",
-			EntityID:   row.ID,
-			OldValue:   mustJSON(map[string]any{"name": before.Name}),
-			NewValue:   mustJSON(map[string]any{"name": row.Name}),
-			Source:     "admin_ui",
+			ActorUserID: &actor.UserID,
+			ActorLabel:  actor.DisplayName,
+			Action:      "pms_equipment_type.update",
+			EntityType:  "pms_equipment_type",
+			EntityID:    row.ID,
+			OldValue:    mustJSON(map[string]any{"name": before.Name}),
+			NewValue:    mustJSON(map[string]any{"name": row.Name}),
+			Source:      "admin_ui",
 		})
 	})
 	if err != nil {
@@ -230,11 +230,11 @@ func (s *Service) CreatePMSTaskTemplate(ctx context.Context, actor auth.Principa
 		return audit.Record(ctx, tx, audit.Entry{
 			ActorUserID: &actor.UserID,
 			ActorLabel:  actor.DisplayName,
-			Action:     "pms_task_template.create",
-			EntityType: "pms_task_template",
-			EntityID:   row.ID,
-			NewValue:   mustJSON(map[string]any{"title": title, "interval_kind": kind, "equipment_type_id": in.EquipmentTypeID}),
-			Source:     "admin_ui",
+			Action:      "pms_task_template.create",
+			EntityType:  "pms_task_template",
+			EntityID:    row.ID,
+			NewValue:    mustJSON(map[string]any{"title": title, "interval_kind": kind, "equipment_type_id": in.EquipmentTypeID}),
+			Source:      "admin_ui",
 		})
 	})
 	if err != nil {
@@ -279,27 +279,27 @@ func (s *Service) UpdatePMSTaskTemplate(ctx context.Context, actor auth.Principa
 			return codeErr
 		}
 		row, updErr := q.UpdatePMSTaskTemplate(ctx, UpdatePMSTaskTemplateParams{
-			ID:              taskID,
-			Title:           title,
-			Code:            code,
-			IntervalKind:    kind,
-			IntervalValue:   iv,
-			SortOrder:       before.SortOrder,
-			IsAdvisory:      in.IsAdvisory,
-			IsActive:        in.IsActive,
+			ID:            taskID,
+			Title:         title,
+			Code:          code,
+			IntervalKind:  kind,
+			IntervalValue: iv,
+			SortOrder:     before.SortOrder,
+			IsAdvisory:    in.IsAdvisory,
+			IsActive:      in.IsActive,
 		})
 		if updErr != nil {
 			return updErr
 		}
 		return audit.Record(ctx, tx, audit.Entry{
-			ActorUserID:    &actor.UserID,
-			ActorLabel: actor.DisplayName,
-			Action:     "pms_task_template.update",
-			EntityType: "pms_task_template",
-			EntityID:   row.ID,
-			OldValue:   mustJSON(map[string]any{"title": before.Title, "is_active": before.IsActive}),
-			NewValue:   mustJSON(map[string]any{"title": row.Title, "is_active": row.IsActive, "interval_kind": kind}),
-			Source:     "admin_ui",
+			ActorUserID: &actor.UserID,
+			ActorLabel:  actor.DisplayName,
+			Action:      "pms_task_template.update",
+			EntityType:  "pms_task_template",
+			EntityID:    row.ID,
+			OldValue:    mustJSON(map[string]any{"title": before.Title, "is_active": before.IsActive}),
+			NewValue:    mustJSON(map[string]any{"title": row.Title, "is_active": row.IsActive, "interval_kind": kind}),
+			Source:      "admin_ui",
 		})
 	})
 	if err != nil {
@@ -335,14 +335,14 @@ func (s *Service) DeletePMSTaskTemplate(ctx context.Context, actor auth.Principa
 			return deactErr
 		}
 		return audit.Record(ctx, tx, audit.Entry{
-			ActorUserID:    &actor.UserID,
-			ActorLabel: actor.DisplayName,
-			Action:     "pms_task_template.deactivate",
-			EntityType: "pms_task_template",
-			EntityID:   row.ID,
-			OldValue:   mustJSON(map[string]any{"is_active": true}),
-			NewValue:   mustJSON(map[string]any{"is_active": false}),
-			Source:     "admin_ui",
+			ActorUserID: &actor.UserID,
+			ActorLabel:  actor.DisplayName,
+			Action:      "pms_task_template.deactivate",
+			EntityType:  "pms_task_template",
+			EntityID:    row.ID,
+			OldValue:    mustJSON(map[string]any{"is_active": true}),
+			NewValue:    mustJSON(map[string]any{"is_active": false}),
+			Source:      "admin_ui",
 		})
 	})
 	if err != nil {
@@ -411,13 +411,13 @@ func (s *Service) MovePMSTaskTemplate(ctx context.Context, actor auth.Principal,
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{
-			ActorUserID:    &actor.UserID,
-			ActorLabel: actor.DisplayName,
-			Action:     "pms_task_template.reorder",
-			EntityType: "pms_task_template",
-			EntityID:   cur.ID,
-			NewValue:   mustJSON(map[string]any{"direction": direction, "equipment_type_id": cur.EquipmentTypeID}),
-			Source:     "admin_ui",
+			ActorUserID: &actor.UserID,
+			ActorLabel:  actor.DisplayName,
+			Action:      "pms_task_template.reorder",
+			EntityType:  "pms_task_template",
+			EntityID:    cur.ID,
+			NewValue:    mustJSON(map[string]any{"direction": direction, "equipment_type_id": cur.EquipmentTypeID}),
+			Source:      "admin_ui",
 		})
 	})
 	if err != nil {

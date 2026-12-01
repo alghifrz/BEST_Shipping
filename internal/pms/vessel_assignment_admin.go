@@ -31,12 +31,12 @@ type VesselEngineSlotAssignmentDTO struct {
 }
 
 type VesselPMSAssignmentDTO struct {
-	VesselID     string                          `json:"vessel_id"`
-	VesselName   string                          `json:"vessel_name"`
-	Department   string                          `json:"department"`
+	VesselID     string                            `json:"vessel_id"`
+	VesselName   string                            `json:"vessel_name"`
+	Department   string                            `json:"department"`
 	DeckItems    []VesselDeckCategoryAssignmentDTO `json:"deck_items,omitempty"`
 	EngineItems  []VesselEngineSlotAssignmentDTO   `json:"engine_items,omitempty"`
-	EngineSeeded bool                            `json:"engine_seeded"`
+	EngineSeeded bool                              `json:"engine_seeded"`
 }
 
 func (s *Service) VesselPMSAssignmentAdmin(ctx context.Context, actor auth.Principal, vesselID, department string) (*VesselPMSAssignmentDTO, error) {

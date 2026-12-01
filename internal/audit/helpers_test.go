@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	platformdb "github.com/diuk-solution/best-fleet/internal/platform/db"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 

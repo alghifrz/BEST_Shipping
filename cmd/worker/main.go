@@ -8,10 +8,11 @@ import (
 	"os/signal"
 	"syscall"
 
+	_ "time/tzdata" // ensure Asia/Jakarta is available in minimal containers
+
 	"github.com/diuk-solution/best-fleet/internal/platform/config"
 	"github.com/diuk-solution/best-fleet/internal/platform/logging"
 	"github.com/diuk-solution/best-fleet/internal/platform/scheduler"
-	_ "time/tzdata" // ensure Asia/Jakarta is available in minimal containers
 )
 
 func main() {

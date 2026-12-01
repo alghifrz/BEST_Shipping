@@ -20,4 +20,3 @@ var ChecklistItems = []ChecklistItemDef{
 	{Code: "kelistrikan", Label: "Cek kelistrikan", Order: 9},
 	{Code: "pump_purifier", Label: "Cek pump purifier", Order: 10},
 }
-
