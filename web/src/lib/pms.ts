@@ -60,6 +60,114 @@ export type PMSTaskStats = {
   lewat: number;
 };
 
+/** Days in calendar month (month 1–12). */
+export function daysInCalendarMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+/** Inclusive day count between ISO dates (YYYY-MM-DD). */
+export function daysInclusiveInRange(fromIso: string, toIso: string): number {
+  const f = parseIsoDateUTC(fromIso);
+  const t = parseIsoDateUTC(toIso);
+  if (!f || !t || t < f) return 0;
+  return Math.round((t.getTime() - f.getTime()) / 86_400_000) + 1;
+}
+
+function parseIsoDateUTC(iso: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+
+function pmsTaskWeightForDays(
+  task: Pick<EngineTask, "interval_kind" | "interval_value">,
+  days: number,
+): number {
+  if (days <= 0) return 0;
+  const v = task.interval_value ?? 0;
+  switch (task.interval_kind) {
+    case "DAILY":
+      return days;
+    case "WEEKLY":
+      return Math.ceil(days / 7);
+    case "MONTHLY":
+      return 1;
+    case "WEEKS":
+      if (v <= 0) return 0;
+      return Math.ceil(days / (7 * v));
+    case "MONTHS":
+      if (v <= 0) return 0;
+      return Math.max(1, Math.ceil(days / (30 * v)));
+    case "HOURS":
+      return 1;
+    default:
+      return 1;
+  }
+}
+
+/**
+ * Monthly weight for one PMS task template (planned workload units in that month).
+ * DAILY = days in month; WEEKLY ≈ weeks in month; others follow interval kind.
+ */
+export function pmsTaskMonthlyWeight(
+  task: Pick<EngineTask, "interval_kind" | "interval_value">,
+  year: number,
+  month: number,
+): number {
+  return pmsTaskWeightForDays(task, daysInCalendarMonth(year, month));
+}
+
+export function pmsTaskRangeWeight(
+  task: Pick<EngineTask, "interval_kind" | "interval_value">,
+  fromIso: string,
+  toIso: string,
+): number {
+  return pmsTaskWeightForDays(task, daysInclusiveInRange(fromIso, toIso));
+}
+
+export type PMSCompliance = {
+  plan: number;
+  done: number;
+  percent: number;
+};
+
+export function pmsCompliancePercent(
+  tasks: {
+    interval_kind: string;
+    interval_value: number | null;
+    days?: { done: boolean }[];
+  }[],
+  fromIso: string,
+  toIso: string,
+): PMSCompliance {
+  let plan = 0;
+  let done = 0;
+  for (const task of tasks) {
+    const w = pmsTaskRangeWeight(task, fromIso, toIso);
+    if (w <= 0) continue;
+    plan += w;
+    const n = Math.min(w, (task.days ?? []).filter((d) => d.done).length);
+    done += n;
+  }
+  const percent = plan > 0 ? Math.round((done * 100) / plan) : 0;
+  return { plan, done, percent };
+}
+
+export function pmsMonthlyScore(tasks: EngineTask[], year: number, month: number): number {
+  let total = 0;
+  for (const task of tasks) {
+    total += pmsTaskMonthlyWeight(task, year, month);
+  }
+  return total;
+}
+
+/** Badge class for monthly compliance percent (highlight under 80%). */
+export function pmsMonthlyPercentBadge(percent: number): string {
+  if (percent < 80) return "badge badge--danger";
+  if (percent < 90) return "badge badge--warning";
+  return "badge badge--success";
+}
+
 export function pmsTaskStats(tasks: EngineTask[]): PMSTaskStats {
   let selesai = 0;
   let perlu = 0;

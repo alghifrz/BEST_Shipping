@@ -35,10 +35,7 @@ export type DailyReportDraft = {
   statusAe: string;
   statusSteering: string;
   remarks: string;
-  rhMeP: string;
-  rhMeS: string;
-  rhAeP: string;
-  rhAeS: string;
+  rhValues: Record<string, string>;
   items: { code: string; value: "baik" | "kurang_baik"; remarks: string }[];
   savedAt: string;
 };

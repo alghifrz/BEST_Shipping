@@ -21,6 +21,11 @@ func (s *Service) SetCurrentRHReader(r CurrentRHReader) {
 	s.rh = r
 }
 
+// SetVesselRHInRangeReader injects Daily Report RH-by-date reader (call from wiring).
+func (s *Service) SetVesselRHInRangeReader(r VesselRHInRangeReader) {
+	s.rhRange = r
+}
+
 // SeedEngineTemplates upserts equipment types and templates without replacing template IDs.
 func (s *Service) SeedEngineTemplates(ctx context.Context) error {
 	return platformdb.WithTx(ctx, s.db, func(tx *sql.Tx) error {

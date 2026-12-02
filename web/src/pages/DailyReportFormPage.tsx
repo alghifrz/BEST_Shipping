@@ -17,6 +17,7 @@ import { ApiError } from "../api/client";
 import { fetchVessels } from "../api/vessels";
 import { AppChrome } from "../components/AppChrome";
 import { VesselPicker } from "../components/VesselPicker";
+import { rhFieldHint } from "../lib/dailyRh";
 import {
   clearDailyReportDraft,
   loadDailyReportDraft,
@@ -61,10 +62,7 @@ export function DailyReportFormPage() {
   const [statusAe, setStatusAe] = useState<MachineStatus>("baik");
   const [statusSteering, setStatusSteering] = useState<MachineStatus>("baik");
   const [remarks, setRemarks] = useState("");
-  const [rhMeP, setRhMeP] = useState("");
-  const [rhMeS, setRhMeS] = useState("");
-  const [rhAeP, setRhAeP] = useState("");
-  const [rhAeS, setRhAeS] = useState("");
+  const [rhValues, setRhValues] = useState<Record<string, string>>({});
   const [items, setItems] = useState<ReportItemInput[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
@@ -132,10 +130,15 @@ export function DailyReportFormPage() {
       setStatusAe((draft.statusAe as MachineStatus) || "baik");
       setStatusSteering((draft.statusSteering as MachineStatus) || "baik");
       setRemarks(draft.remarks);
-      setRhMeP(draft.rhMeP);
-      setRhMeS(draft.rhMeS);
-      setRhAeP(draft.rhAeP);
-      setRhAeS(draft.rhAeS);
+      const loadedRh =
+        draft.rhValues ??
+        ({
+          rh_me_p: (draft as { rhMeP?: string }).rhMeP ?? "",
+          rh_me_s: (draft as { rhMeS?: string }).rhMeS ?? "",
+          rh_ae_1: (draft as { rhAeP?: string }).rhAeP ?? "",
+          rh_ae_2: (draft as { rhAeS?: string }).rhAeS ?? "",
+        } as Record<string, string>);
+      setRhValues(loadedRh);
       const byCode = new Map(draft.items.map((i) => [i.code, i]));
       setItems(
         checklist.data.items.map((c) => {
@@ -166,10 +169,7 @@ export function DailyReportFormPage() {
         statusAe,
         statusSteering,
         remarks,
-        rhMeP,
-        rhMeS,
-        rhAeP,
-        rhAeS,
+        rhValues,
         items,
       });
     }, 400);
@@ -185,12 +185,32 @@ export function DailyReportFormPage() {
     statusAe,
     statusSteering,
     remarks,
-    rhMeP,
-    rhMeS,
-    rhAeP,
-    rhAeS,
+    rhValues,
     items,
   ]);
+
+  const activeRhFields = useMemo(() => {
+    const fields = checklist.data?.rh_fields ?? [];
+    if (fields.length) return [...fields].sort((a, b) => a.order - b.order);
+    return [
+      { field_key: "rh_me_p", label: "ME/P", order: 1 },
+      { field_key: "rh_me_s", label: "ME/S", order: 2 },
+      { field_key: "rh_ae_1", label: "AE No.1", order: 3 },
+      { field_key: "rh_ae_2", label: "AE No.2", order: 4 },
+    ];
+  }, [checklist.data?.rh_fields]);
+
+  const rhHintsByKey = useMemo(() => {
+    const prev = previousRH.data?.previous;
+    const map = new Map<string, ReturnType<typeof rhFieldHint>>();
+    for (const f of activeRhFields) {
+      map.set(
+        f.field_key,
+        rhFieldHint(f.field_key, f.label, rhValues[f.field_key] ?? "", reportDate, prev),
+      );
+    }
+    return map;
+  }, [activeRhFields, previousRH.data?.previous, rhValues, reportDate]);
 
   const existingToday = useMemo(() => {
     if (!mine.data || !vesselId) return null;
@@ -221,6 +241,12 @@ export function DailyReportFormPage() {
     },
   });
 
+  function rhPayloadValue(key: string): string | null {
+    const active = activeRhFields.some((f) => f.field_key === key);
+    if (!active) return null;
+    return (rhValues[key] ?? "").trim() || null;
+  }
+
   function buildPayload(confirmRH: boolean): SubmitDailyReportInput {
     return {
       vessel_id: vesselId,
@@ -233,11 +259,11 @@ export function DailyReportFormPage() {
       status_ae: statusAe,
       status_steering: statusSteering,
       remarks: remarks.trim(),
-      rh_me_p: rhMeP.trim() || null,
-      rh_me_s: rhMeS.trim() || null,
-      rh_ae_1: rhAeP.trim() || null,
-      rh_ae_2: rhAeS.trim() || null,
-      rh_ae_3: null,
+      rh_me_p: rhPayloadValue("rh_me_p"),
+      rh_me_s: rhPayloadValue("rh_me_s"),
+      rh_ae_1: rhPayloadValue("rh_ae_1"),
+      rh_ae_2: rhPayloadValue("rh_ae_2"),
+      rh_ae_3: rhPayloadValue("rh_ae_3"),
       items,
       confirm_rh_warnings: confirmRH || undefined,
     };
@@ -524,41 +550,55 @@ export function DailyReportFormPage() {
         <section className="daily-form-card daily-form-section">
           <div className="daily-section-heading">
             <div>
-              <p>Opsional</p>
               <h2>Running hours</h2>
             </div>
           </div>
-          {previousRH.data?.previous ? (
-            <p className="t-footnote t-secondary">
-              Acuan {previousRH.data.previous.report_date}: ME/P {previousRH.data.previous.rh_me_p ?? "-"} · ME/S{" "}
-              {previousRH.data.previous.rh_me_s ?? "-"} · AE/P {previousRH.data.previous.rh_ae_1 ?? "-"} · AE/S{" "}
-              {previousRH.data.previous.rh_ae_2 ?? "-"}
-            </p>
-          ) : (
-            <p className="t-footnote t-secondary">Belum ada RH sebelumnya untuk kapal ini.</p>
-          )}
+          {!previousRH.data?.previous ? (
+            <p className="t-footnote t-secondary">Belum ada laporan RH sebelumnya untuk kapal ini.</p>
+          ) : null}
           <div className="daily-rh-grid">
-            {(
-              [
-                ["rh_me_p", "ME/P", rhMeP, setRhMeP],
-                ["rh_me_s", "ME/S", rhMeS, setRhMeS],
-                ["rh_ae_p", "AE/P", rhAeP, setRhAeP],
-                ["rh_ae_s", "AE/S", rhAeS, setRhAeS],
-              ] as const
-            ).map(([id, label, value, setValue]) => (
-              <div key={id} className="field">
-                <label className="field__label" htmlFor={id}>
-                  {label}
-                </label>
-                <input
-                  id={id}
-                  className="input"
-                  inputMode="decimal"
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
-                />
-              </div>
-            ))}
+            {activeRhFields.map((f) => {
+              const hint = rhHintsByKey.get(f.field_key);
+              const hasAnomaly = !!hint?.warning;
+              return (
+                <div key={f.field_key} className="field daily-rh-field">
+                  <label className="field__label" htmlFor={f.field_key}>
+                    {f.label}
+                  </label>
+                  {hint?.acuanDate ? (
+                    <p className="daily-rh-acuan">
+                      {hint.acuanValue != null ? (
+                        <>
+                          Acuan {hint.acuanDate}:{" "}
+                          <span className="t-num daily-rh-acuan__value">{hint.acuanValue}</span>
+                        </>
+                      ) : (
+                        <>Acuan {hint.acuanDate}: belum diisi</>
+                      )}
+                    </p>
+                  ) : null}
+                  {hasAnomaly ? (
+                    <p id={`${f.field_key}-rh-warn`} className="daily-rh-anomaly" role="alert">
+                      {hint!.warning}
+                    </p>
+                  ) : null}
+                  <input
+                    id={f.field_key}
+                    className="input"
+                    inputMode="decimal"
+                    aria-invalid={hasAnomaly || undefined}
+                    aria-describedby={hasAnomaly ? `${f.field_key}-rh-warn` : undefined}
+                    value={rhValues[f.field_key] ?? ""}
+                    onChange={(e) =>
+                      setRhValues((prev) => ({
+                        ...prev,
+                        [f.field_key]: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              );
+            })}
           </div>
         </section>
 

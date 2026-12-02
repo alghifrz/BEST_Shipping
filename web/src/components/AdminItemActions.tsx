@@ -117,6 +117,7 @@ export function AdminItemActionButtons({
   onDelete,
   onMoveUp,
   onMoveDown,
+  hideDelete,
 }: {
   idx: number;
   total: number;
@@ -125,15 +126,22 @@ export function AdminItemActionButtons({
   onDelete: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
+  hideDelete?: boolean;
 }) {
   return (
     <div className="admin-row-actions">
-      <EditDeleteIconButtons
-        label={label || `item ${idx + 1}`}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        deleteLabel={`Hapus item ${idx + 1}`}
-      />
+      {hideDelete ? (
+        <button type="button" className="icon-btn" onClick={onEdit} aria-label={`Edit: ${label || `item ${idx + 1}`}`}>
+          <IconEdit />
+        </button>
+      ) : (
+        <EditDeleteIconButtons
+          label={label || `item ${idx + 1}`}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          deleteLabel={`Hapus item ${idx + 1}`}
+        />
+      )}
       <button
         type="button"
         className="icon-btn"

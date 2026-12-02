@@ -34,8 +34,9 @@ var (
 )
 
 type Service struct {
-	db *sql.DB
-	rh CurrentRHReader
+	db      *sql.DB
+	rh      CurrentRHReader
+	rhRange VesselRHInRangeReader
 }
 
 func NewService(db *sql.DB) *Service { return &Service{db: db} }

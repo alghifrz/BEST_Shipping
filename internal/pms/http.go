@@ -53,9 +53,11 @@ func Register(r chi.Router, authSvc *auth.Service, deps Deps) {
 	r.With(auth.RequireAuth(authSvc)).Post("/api/admin/pms/templates/{id}/move", h.adminMovePMSTask)
 	r.With(auth.RequireAuth(authSvc)).Get("/api/admin/pms/vessels/{vesselID}/assignment", h.adminVesselPMSAssignment)
 	r.With(auth.RequireAuth(authSvc)).Put("/api/admin/pms/vessels/{vesselID}/deck-categories/{equipmentTypeID}", h.adminSetVesselDeckCategory)
+	r.With(auth.RequireAuth(authSvc)).Put("/api/admin/pms/vessels/{vesselID}/engine-categories/{equipmentTypeID}", h.adminSetVesselEngineCategory)
 	r.With(auth.RequireAuth(authSvc)).Put("/api/admin/pms/vessel-equipment/{id}/active", h.adminSetVesselEngineSlot)
 	r.With(auth.RequireAuth(authSvc)).Post("/api/admin/pms/vessels/{vesselID}/seed-engine", h.adminSeedVesselEngine)
 	r.With(auth.RequireAuth(authSvc)).Get("/api/admin/pms/vessels/{vesselID}/tracking", h.adminVesselPMSTracking)
+	r.With(auth.RequireAuth(authSvc)).Get("/api/admin/pms/fleet-summary", h.adminFleetMonthlySummary)
 }
 
 func (h handlers) adminVesselPMSTracking(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +75,31 @@ func (h handlers) adminVesselPMSTracking(w http.ResponseWriter, r *http.Request)
 		q.Get("to"),
 		q.Get("department"),
 	)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminFleetMonthlySummary(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	q := r.URL.Query()
+	year, err := strconv.Atoi(strings.TrimSpace(q.Get("year")))
+	if err != nil || year == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "validation", "Tahun wajib diisi")
+		return
+	}
+	month, err := strconv.Atoi(strings.TrimSpace(q.Get("month")))
+	if err != nil || month == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "validation", "Bulan wajib diisi")
+		return
+	}
+	out, err := h.svc.FleetMonthlySummaryAdmin(r.Context(), actor, year, month)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -293,6 +320,26 @@ func (h handlers) adminSetVesselDeckCategory(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	out, err := h.svc.SetVesselDeckCategory(r.Context(), actor, chi.URLParam(r, "vesselID"), chi.URLParam(r, "equipmentTypeID"), body.Enabled)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h handlers) adminSetVesselEngineCategory(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	out, err := h.svc.SetVesselEngineCategory(r.Context(), actor, chi.URLParam(r, "vesselID"), chi.URLParam(r, "equipmentTypeID"), body.Enabled)
 	if err != nil {
 		writeErr(w, err)
 		return

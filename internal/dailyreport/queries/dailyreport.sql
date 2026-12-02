@@ -122,6 +122,16 @@ WHERE vessel_id = $1
 ORDER BY report_date DESC
 LIMIT 1;
 
+-- name: ListDailyRHByVesselDateRange :many
+SELECT
+    report_date,
+    rh_me_p, rh_me_s, rh_ae_1, rh_ae_2, rh_ae_3
+FROM daily_reports
+WHERE vessel_id = $1
+  AND report_date >= $2
+  AND report_date <= $3
+ORDER BY report_date;
+
 -- name: CountVesselChecklistItems :one
 SELECT COUNT(*)::int
 FROM vessel_daily_checklist_items
@@ -147,6 +157,33 @@ RETURNING *;
 
 -- name: DeleteVesselChecklistItems :exec
 DELETE FROM vessel_daily_checklist_items
+WHERE vessel_id = $1;
+
+-- name: CountVesselRHFields :one
+SELECT COUNT(*)::int
+FROM vessel_daily_rh_fields
+WHERE vessel_id = $1;
+
+-- name: ListVesselRHFields :many
+SELECT *
+FROM vessel_daily_rh_fields
+WHERE vessel_id = $1
+ORDER BY sort_order, field_key;
+
+-- name: ListActiveVesselRHFields :many
+SELECT *
+FROM vessel_daily_rh_fields
+WHERE vessel_id = $1 AND is_active = true
+ORDER BY sort_order, field_key;
+
+-- name: InsertVesselRHField :one
+INSERT INTO vessel_daily_rh_fields (
+    vessel_id, field_key, label, sort_order, is_active
+) VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: DeleteVesselRHFields :exec
+DELETE FROM vessel_daily_rh_fields
 WHERE vessel_id = $1;
 
 -- name: GetVesselExists :one

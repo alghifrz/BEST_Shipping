@@ -13,6 +13,7 @@ import (
 	"github.com/diuk-solution/best-fleet/internal/audit"
 	"github.com/diuk-solution/best-fleet/internal/auth"
 	platformdb "github.com/diuk-solution/best-fleet/internal/platform/db"
+	"github.com/diuk-solution/best-fleet/internal/pms"
 )
 
 var (
@@ -459,6 +460,34 @@ func (s *Service) GetPreviousRH(ctx context.Context, actor auth.Principal, vesse
 		RhAe2:      strPtr(row.RhAe2),
 		RhAe3:      strPtr(row.RhAe3),
 	}, nil
+}
+
+// ListVesselRHInRange returns RH columns from daily reports in [from, to] (WIB calendar days).
+func (s *Service) ListVesselRHInRange(ctx context.Context, vesselID string, from, to time.Time) ([]pms.VesselRHDaySnapshot, error) {
+	q, err := s.q(s.db)
+	if err != nil {
+		return nil, err
+	}
+	fromDay := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, wib())
+	toDay := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, wib())
+	rows, err := q.ListDailyRHByVesselDateRange(ctx, ListDailyRHByVesselDateRangeParams{
+		VesselID: vesselID, ReportDate: fromDay, ReportDate_2: toDay,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]pms.VesselRHDaySnapshot, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, pms.VesselRHDaySnapshot{
+			Date:  row.ReportDate.In(wib()).Format("2006-01-02"),
+			RhMeP: strPtr(row.RhMeP),
+			RhMeS: strPtr(row.RhMeS),
+			RhAe1: strPtr(row.RhAe1),
+			RhAe2: strPtr(row.RhAe2),
+			RhAe3: strPtr(row.RhAe3),
+		})
+	}
+	return out, nil
 }
 
 // CurrentRH returns the latest RH for a PMS equipment slot (implements pms.CurrentRHReader).

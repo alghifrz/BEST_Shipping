@@ -28,13 +28,14 @@ type PMSTrackingRowDTO struct {
 }
 
 type VesselPMSTrackingDTO struct {
-	VesselID   string              `json:"vessel_id"`
-	VesselName string              `json:"vessel_name"`
-	FromDate   string              `json:"from_date"`
-	ToDate     string              `json:"to_date"`
-	Department string              `json:"department"`
-	ColumnDays []string            `json:"column_days"`
-	Items      []PMSTrackingRowDTO `json:"items"`
+	VesselID   string                  `json:"vessel_id"`
+	VesselName string                  `json:"vessel_name"`
+	FromDate   string                  `json:"from_date"`
+	ToDate     string                  `json:"to_date"`
+	Department string                  `json:"department"`
+	ColumnDays []string                `json:"column_days"`
+	RHRows     []PMSTrackingRHRowDTO   `json:"rh_rows,omitempty"`
+	Items      []PMSTrackingRowDTO     `json:"items"`
 }
 
 func parseWIBDate(s string) (time.Time, error) {
@@ -113,6 +114,14 @@ func (s *Service) VesselPMSTrackingAdmin(
 	}
 	execByTask := indexExecutionsByTask(allExecs)
 
+	var rhSnapshots []VesselRHDaySnapshot
+	if s.rhRange != nil {
+		rhSnapshots, err = s.rhRange.ListVesselRHInRange(ctx, vesselID, from, to)
+		if err != nil {
+			return nil, fmt.Errorf("list daily report rh: %w", err)
+		}
+	}
+
 	out := &VesselPMSTrackingDTO{
 		VesselID:   vessel.ID,
 		VesselName: vessel.Name,
@@ -126,10 +135,15 @@ func (s *Service) VesselPMSTrackingAdmin(
 	appendRow := func(
 		department, groupLabel, vesselEquipmentID string,
 		task EngineTaskDTO,
+		equipmentTypeCode string,
+		equipmentPosition *string,
 	) {
 		key := taskExecKey(vesselEquipmentID, task.ID)
 		h := execByTask[key]
-		cells := buildDayCells(dayList, h, task.IntervalKind, task.IntervalValue, task.CurrentRH)
+		cells := buildDayCells(
+			dayList, from, h, task.IntervalKind, task.IntervalValue,
+			rhSnapshots, columnDays, equipmentTypeCode, equipmentPosition,
+		)
 		doneInRange := false
 		for _, c := range cells {
 			if c.Done {
@@ -167,7 +181,7 @@ func (s *Service) VesselPMSTrackingAdmin(
 				continue
 			}
 			for _, task := range eq.Tasks {
-				appendRow(DeptEngine, eq.Label, eq.ID, task)
+				appendRow(DeptEngine, eq.Label, eq.ID, task, eq.TypeCode, eq.Position)
 			}
 		}
 		return nil
@@ -182,7 +196,7 @@ func (s *Service) VesselPMSTrackingAdmin(
 		}
 		for _, cat := range overview.Categories {
 			for _, task := range cat.Tasks {
-				appendRow(DeptDeck, cat.Label, cat.ID, task)
+				appendRow(DeptDeck, cat.Label, cat.ID, task, "", nil)
 			}
 		}
 		return nil
@@ -194,5 +208,10 @@ func (s *Service) VesselPMSTrackingAdmin(
 	if err := appendDeck(); err != nil {
 		return nil, err
 	}
+
+	if len(rhSnapshots) > 0 && (dept == "all" || dept == DeptEngine) {
+		out.RHRows = buildRHTrackingRows(columnDays, rhSnapshots)
+	}
+
 	return out, nil
 }

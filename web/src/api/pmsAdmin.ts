@@ -95,7 +95,7 @@ export type VesselDeckCategoryAssignment = {
 };
 
 export type VesselEngineSlotAssignment = {
-  vessel_equipment_id: string;
+  vessel_equipment_id?: string;
   vessel_label: string;
   position?: string | null;
   equipment_type_id: string;
@@ -133,6 +133,17 @@ export function setVesselDeckCategory(
   );
 }
 
+export function setVesselEngineCategory(
+  vesselId: string,
+  equipmentTypeId: string,
+  enabled: boolean,
+): Promise<VesselPMSAssignment> {
+  return apiFetch(
+    `/api/admin/pms/vessels/${encodeURIComponent(vesselId)}/engine-categories/${encodeURIComponent(equipmentTypeId)}`,
+    { method: "PUT", body: JSON.stringify({ enabled }) },
+  );
+}
+
 export function setVesselEngineSlot(vesselEquipmentId: string, enabled: boolean): Promise<VesselPMSAssignment> {
   return apiFetch(`/api/admin/pms/vessel-equipment/${encodeURIComponent(vesselEquipmentId)}/active`, {
     method: "PUT",
@@ -151,6 +162,17 @@ export type PMSTrackingDayCell = {
   date: string;
   done: boolean;
   due: boolean;
+};
+
+export type PMSTrackingRHDayValue = {
+  date: string;
+  value?: string | null;
+};
+
+export type PMSTrackingRHRow = {
+  label: string;
+  key: string;
+  days: PMSTrackingRHDayValue[];
 };
 
 export type PMSTrackingRow = {
@@ -176,8 +198,33 @@ export type VesselPMSTracking = {
   to_date: string;
   department: string;
   column_days: string[];
+  rh_rows?: PMSTrackingRHRow[];
   items: PMSTrackingRow[];
 };
+
+export type DeptMonthlyCompliance = {
+  plan: number;
+  done: number;
+  percent: number;
+};
+
+export type VesselMonthlyCompliance = {
+  vessel_id: string;
+  vessel_name: string;
+  engine: DeptMonthlyCompliance;
+  deck: DeptMonthlyCompliance;
+};
+
+export type FleetMonthlySummary = {
+  year: number;
+  month: number;
+  items: VesselMonthlyCompliance[];
+};
+
+export function fetchFleetMonthlySummary(year: number, month: number): Promise<FleetMonthlySummary> {
+  const q = new URLSearchParams({ year: String(year), month: String(month) });
+  return apiFetch(`/api/admin/pms/fleet-summary?${q}`);
+}
 
 export function fetchVesselPMSTracking(
   vesselId: string,

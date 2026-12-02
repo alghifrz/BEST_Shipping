@@ -1479,16 +1479,50 @@ body.admin-layout #root {
   margin-top: 0.15rem;
 }
 
+.admin-pms-summary-table .admin-pms-summary-dept {
+  text-align: center;
+  font-weight: 600;
+  font-size: var(--font-subhead);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid var(--separator, rgba(0, 0, 0, 0.1));
+}
+.admin-pms-summary-table .admin-pms-summary-dept--engine {
+  background: color-mix(in srgb, var(--brand-primary, #020180) 6%, white);
+}
+.admin-pms-summary-table .admin-pms-summary-dept--deck {
+  background: color-mix(in srgb, var(--brand-tertiary, #0a8207) 8%, white);
+}
+.admin-pms-summary-table .admin-pms-summary-subhead th {
+  font-size: var(--font-footnote);
+  white-space: nowrap;
+}
+.admin-pms-summary-table .admin-pms-summary-dept--deck {
+  border-left: 3px solid var(--separator, rgba(0, 0, 0, 0.12));
+}
+.admin-pms-summary-table .admin-pms-summary-deck-start {
+  border-left: 3px solid var(--separator, rgba(0, 0, 0, 0.12));
+}
 .admin-pms-matrix-panel {
   min-width: 0;
 }
 .admin-pms-matrix-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-3);
   min-width: 0;
+}
+.admin-pms-matrix-toolbar__start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.admin-pms-matrix-category-filter {
+  min-width: min(100%, 14rem);
+  flex: 0 1 14rem;
 }
 .admin-pms-matrix-scroll-hint {
   margin: 0;
@@ -1693,6 +1727,14 @@ body.admin-layout #root {
   padding: 0 var(--space-3);
   box-sizing: border-box;
   overflow: hidden;
+  min-width: 0;
+}
+.admin-pms-matrix-group-score {
+  margin-left: auto;
+  font-size: var(--font-footnote);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .admin-pms-matrix-group-dept {
   flex: 0 0 auto;
@@ -1768,6 +1810,46 @@ body.admin-layout #root {
   border-radius: 0.35rem;
   background: rgba(255, 159, 10, 0.28);
   border: 1px solid rgba(255, 149, 0, 0.75);
+}
+.admin-pms-matrix-rh-title th,
+.admin-pms-matrix-rh-row th,
+.admin-pms-matrix-rh-row td {
+  background: var(--fill-secondary, #f2f2f7);
+  border-bottom: 1px solid var(--separator, rgba(0, 0, 0, 0.08));
+  vertical-align: middle;
+}
+.admin-pms-matrix-rh-title__label {
+  font-size: var(--font-subhead);
+  font-weight: 600;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+}
+.admin-pms-matrix-rh-row__label {
+  font-weight: 600;
+  text-align: left;
+  padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
+}
+.admin-pms-matrix-rh-row__unit {
+  font-size: var(--font-footnote);
+  color: var(--label-secondary);
+  font-weight: 500;
+  text-align: center;
+}
+.admin-pms-matrix-rh-row__spacer {
+  padding: 0;
+}
+.admin-pms-matrix-rh-value {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-footnote);
+  text-align: center;
+  padding: var(--space-1);
+  color: var(--label-primary);
+}
+.admin-pms-matrix thead tr.admin-pms-matrix-rh-row .pms-matrix-pin-1,
+.admin-pms-matrix thead tr.admin-pms-matrix-rh-row .pms-matrix-pin-2,
+.admin-pms-matrix thead tr.admin-pms-matrix-rh-row .pms-matrix-pin-3 {
+  z-index: 3;
 }
 .admin-pms-matrix-legend {
   display: flex;
@@ -2504,6 +2586,26 @@ body.admin-layout #root {
 }
 .daily-form-grid .field,
 .daily-rh-grid .field { min-width: 0; }
+.daily-rh-field { gap: var(--space-1); }
+.daily-rh-acuan {
+  margin: 0;
+  color: var(--label-3);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-tight);
+}
+.daily-rh-acuan__value {
+  color: var(--label-2);
+  font-weight: var(--fw-semibold);
+}
+.daily-rh-anomaly {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-inner);
+  background: var(--badge-warning-bg);
+  color: var(--badge-warning-fg);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-body);
+}
 .daily-field--wide { grid-column: 1 / -1; }
 .daily-form .field { gap: var(--space-1); }
 .daily-form .field__label {

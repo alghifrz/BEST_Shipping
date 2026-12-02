@@ -197,6 +197,17 @@ type VesselDailyChecklistItem struct {
 	UpdatedAt time.Time
 }
 
+type VesselDailyRhField struct {
+	ID        string
+	VesselID  string
+	FieldKey  string
+	Label     string
+	SortOrder int32
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type VesselEquipment struct {
 	ID                  string
 	VesselID            string

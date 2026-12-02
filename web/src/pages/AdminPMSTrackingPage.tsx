@@ -11,6 +11,8 @@ import { AdminShell } from "../components/AdminShell";
 import {
   formatPMSDate,
   formatPMSTrackingDayHeader,
+  pmsCompliancePercent,
+  pmsMonthlyPercentBadge,
   trackingIntervalLabel,
 } from "../lib/pms";
 
@@ -44,12 +46,17 @@ export function AdminPMSTrackingPage() {
   const [vesselId, setVesselId] = useState(() => searchParams.get("vessel") ?? "");
   const [trackFrom, setTrackFrom] = useState(monthStartWIB);
   const [trackTo, setTrackTo] = useState(todayWIB);
+  const [categoryFilter, setCategoryFilter] = useState("all");
 
   useEffect(() => {
     if (!vesselId && vesselList.length > 0) {
       setVesselId(vesselList[0].id);
     }
   }, [vesselList, vesselId]);
+
+  useEffect(() => {
+    setCategoryFilter("all");
+  }, [vesselId, dept, trackFrom, trackTo]);
 
   const tracking = useQuery({
     queryKey: ["admin-pms-tracking", vesselId, trackFrom, trackTo, dept],
@@ -71,6 +78,7 @@ export function AdminPMSTrackingPage() {
       department: string;
       groupLabel: string;
       items: typeof trackingItems;
+      compliance: ReturnType<typeof pmsCompliancePercent>;
     }[] = [];
     for (const row of trackingItems) {
       const key = `${row.department}|${row.vessel_equipment_id}`;
@@ -81,13 +89,42 @@ export function AdminPMSTrackingPage() {
           department: row.department,
           groupLabel: row.group_label,
           items: [row],
+          compliance: { plan: 0, done: 0, percent: 0 },
         });
       } else {
         last.items.push(row);
       }
     }
+    for (const g of groups) {
+      g.compliance = pmsCompliancePercent(g.items, trackFrom, trackTo);
+    }
     return groups;
-  }, [trackingItems]);
+  }, [trackingItems, trackFrom, trackTo]);
+
+  const categoryOptions = useMemo(
+    () =>
+      trackingGroups.map((g) => ({
+        value: g.key,
+        label: dept === "all" ? `${pmsDeptLabel(g.department)} · ${g.groupLabel}` : g.groupLabel,
+      })),
+    [trackingGroups, dept],
+  );
+
+  useEffect(() => {
+    if (categoryFilter !== "all" && !categoryOptions.some((o) => o.value === categoryFilter)) {
+      setCategoryFilter("all");
+    }
+  }, [categoryOptions, categoryFilter]);
+
+  const displayedGroups = useMemo(() => {
+    if (categoryFilter === "all") return trackingGroups;
+    return trackingGroups.filter((g) => g.key === categoryFilter);
+  }, [trackingGroups, categoryFilter]);
+
+  const rhRows = useMemo(() => tracking.data?.rh_rows ?? [], [tracking.data]);
+  const showRhRows = rhRows.length > 0 && dept !== "deck";
+  const showMatrix =
+    !!tracking.data && (showRhRows || (trackingItems.length > 0 && displayedGroups.length > 0));
 
   const vesselName = vesselList.find((v) => v.id === vesselId)?.name ?? "Kapal";
 
@@ -124,7 +161,9 @@ export function AdminPMSTrackingPage() {
           <p>Pantau PMS</p>
           <h1>Pelacakan matriks</h1>
           <span>
-            Centang hijau = PMS dilakukan pada hari itu; kotak kuning = seharusnya dilakukan. Geser ke samping untuk
+            Centang hijau = PMS dilakukan pada hari itu; kotak kuning = hari perlu dicek (harian setiap hari, mingguan
+            tiap jatuh tempo, per jam dari RH daily report — sel kuning sampai ada RH untuk mesin
+            terkait). Geser ke samping untuk
             melihat tiap hari dalam rentang.
           </span>
           <p className="t-footnote">
@@ -241,20 +280,55 @@ export function AdminPMSTrackingPage() {
               </div>
             ) : null}
 
-            {tracking.data && trackingItems.length > 0 ? (
+            {tracking.data && trackingItems.length > 0 && displayedGroups.length === 0 ? (
+              <div className="admin-panel-empty">
+                <strong>Tidak ada pekerjaan untuk kategori ini</strong>
+                <span>Pilih kategori lain atau tampilkan semua kategori.</span>
+              </div>
+            ) : null}
+
+            {showMatrix ? (
               <>
                 <div className="admin-pms-matrix-toolbar">
-                  <div className="admin-pms-matrix-legend t-footnote t-secondary" role="note">
-                    <span className="admin-pms-matrix-legend__item">
-                      <span className="admin-pms-cell admin-pms-cell--done" aria-hidden="true">
-                        ✓
+                  <div className="admin-pms-matrix-toolbar__start">
+                    <div className="field admin-pms-matrix-category-filter">
+                      <label className="field__label" htmlFor="pms-track-category">
+                        Kategori
+                      </label>
+                      <select
+                        id="pms-track-category"
+                        className="select"
+                        value={categoryFilter}
+                        onChange={(e) => setCategoryFilter(e.target.value)}
+                      >
+                        <option value="all">Semua kategori</option>
+                        {categoryOptions.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="admin-pms-matrix-legend t-footnote t-secondary" role="note">
+                      {showRhRows ? (
+                        <span className="admin-pms-matrix-legend__item">
+                          Angka di atas tanggal = RH dari daily report per mesin
+                        </span>
+                      ) : null}
+                      <span className="admin-pms-matrix-legend__item">
+                        Skor kategori = selesai ÷ target dalam rentang tanggal (di bawah 80% merah)
                       </span>
-                      Selesai di hari itu
-                    </span>
-                    <span className="admin-pms-matrix-legend__item">
-                      <span className="admin-pms-cell admin-pms-cell--due" aria-hidden="true" />
-                      Jatuh tempo
-                    </span>
+                      <span className="admin-pms-matrix-legend__item">
+                        <span className="admin-pms-cell admin-pms-cell--done" aria-hidden="true">
+                          ✓
+                        </span>
+                        Selesai di hari itu
+                      </span>
+                      <span className="admin-pms-matrix-legend__item">
+                        <span className="admin-pms-cell admin-pms-cell--due" aria-hidden="true" />
+                        Perlu dicek
+                      </span>
+                    </div>
                   </div>
                   <p className="t-footnote t-muted admin-pms-matrix-scroll-hint">Geser tabel ke samping untuk hari lainnya.</p>
                 </div>
@@ -271,6 +345,55 @@ export function AdminPMSTrackingPage() {
                       <col className="pms-matrix-col-3" />
                     </colgroup>
                     <thead>
+                      {showRhRows
+                        ? (() => {
+                            const dayCols = tracking.data.column_days ?? [];
+                            return (
+                              <>
+                                <tr className="admin-pms-matrix-rh-title">
+                                  <th
+                                    colSpan={3}
+                                    className="admin-pms-matrix-rh-title__label pms-matrix-pin-merged"
+                                    scope="colgroup"
+                                  >
+                                    Running hours
+                                  </th>
+                                  {dayCols.map((day) => (
+                                    <th
+                                      key={day}
+                                      className="admin-pms-matrix-day admin-pms-matrix-rh-title__day"
+                                      aria-hidden="true"
+                                    />
+                                  ))}
+                                </tr>
+                                {rhRows.map((rh) => (
+                                  <tr key={rh.key} className="admin-pms-matrix-rh-row">
+                                    <th className="pms-matrix-pin-1 admin-pms-matrix-rh-row__spacer" aria-hidden="true" />
+                                    <th className="pms-matrix-pin-2 admin-pms-matrix-rh-row__label" scope="row">
+                                      {rh.label}
+                                    </th>
+                                    <th className="pms-matrix-pin-3 admin-pms-matrix-rh-row__unit" scope="row">
+                                      RH
+                                    </th>
+                                    {dayCols.map((day) => {
+                                      const cell = rh.days.find((d) => d.date === day);
+                                      const display = cell?.value?.trim() ? cell.value.trim() : "—";
+                                      return (
+                                        <td
+                                          key={day}
+                                          className="admin-pms-matrix-day admin-pms-matrix-rh-value"
+                                          title={`${rh.label}, ${formatPMSDate(day)}: ${display}`}
+                                        >
+                                          {display}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                ))}
+                              </>
+                            );
+                          })()
+                        : null}
                       <tr>
                         <th className="num pms-matrix-pin-1" scope="col">
                           No
@@ -297,7 +420,7 @@ export function AdminPMSTrackingPage() {
                       {(() => {
                         let rowNo = 0;
                         const dayCols = tracking.data.column_days ?? [];
-                        return trackingGroups.map((group) => (
+                        return displayedGroups.map((group) => (
                           <Fragment key={group.key}>
                             <tr className="admin-pms-matrix-group">
                               <td colSpan={3} className="admin-pms-matrix-group-label pms-matrix-pin-merged" scope="rowgroup">
@@ -307,6 +430,12 @@ export function AdminPMSTrackingPage() {
                                 >
                                   <span className="admin-pms-matrix-group-dept">{pmsDeptLabel(group.department)}</span>
                                   <span className="admin-pms-matrix-group-name">{group.groupLabel}</span>
+                                  <span
+                                    className={`admin-pms-matrix-group-score ${pmsMonthlyPercentBadge(group.compliance.percent)}`}
+                                    title={`${group.compliance.done.toLocaleString("id-ID")} dari ${group.compliance.plan.toLocaleString("id-ID")} target`}
+                                  >
+                                    Skor {group.compliance.percent}%
+                                  </span>
                                 </div>
                               </td>
                               {dayCols.map((day) => (
@@ -334,7 +463,7 @@ export function AdminPMSTrackingPage() {
                                     const aria = cell.done
                                       ? `Selesai, ${label}`
                                       : cell.due
-                                        ? `Jatuh tempo, ${label}`
+                                        ? `Perlu dicek, ${label}`
                                         : `Tidak ada catatan, ${label}`;
                                     return (
                                       <td key={cell.date} className="admin-pms-matrix-day">

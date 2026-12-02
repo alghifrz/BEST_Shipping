@@ -8,16 +8,29 @@ import {
   saveAdminVesselChecklist,
   type VesselChecklistItem,
 } from "../api/vesselChecklist";
+import {
+  fetchAdminVesselRHFields,
+  saveAdminVesselRHFields,
+  type VesselRHField,
+} from "../api/vesselRh";
 import { fetchVessels } from "../api/vessels";
 import { AdminItemActionButtons } from "../components/AdminItemActions";
 import { AdminShell } from "../components/AdminShell";
 
 type DraftItem = VesselChecklistItem & { key: string };
+type RhDraftItem = VesselRHField & { key: string };
 
 function toDraft(items: VesselChecklistItem[]): DraftItem[] {
   return items.map((it, i) => ({
     ...it,
     key: `${it.code || "new"}-${i}`,
+  }));
+}
+
+function toRhDraft(items: VesselRHField[]): RhDraftItem[] {
+  return items.map((it) => ({
+    ...it,
+    key: it.field_key,
   }));
 }
 
@@ -93,7 +106,10 @@ export function AdminDailyChecklistPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [rhDraft, setRhDraft] = useState<RhDraftItem[]>([]);
+  const [editingRhKey, setEditingRhKey] = useState<string | null>(null);
   const editDialogRef = useRef<HTMLDialogElement>(null);
+  const editRhDialogRef = useRef<HTMLDialogElement>(null);
 
   const checklist = useQuery({
     queryKey: ["admin-daily-checklist", vesselId],
@@ -101,9 +117,19 @@ export function AdminDailyChecklistPage() {
     enabled: me.data?.role === "admin" && !!vesselId,
   });
 
+  const rhFields = useQuery({
+    queryKey: ["admin-daily-rh", vesselId],
+    queryFn: () => fetchAdminVesselRHFields(vesselId),
+    enabled: me.data?.role === "admin" && !!vesselId,
+  });
+
   const editingItem = useMemo(
     () => (editingKey ? (draft.find((d) => d.key === editingKey) ?? null) : null),
     [draft, editingKey],
+  );
+  const editingRhItem = useMemo(
+    () => (editingRhKey ? (rhDraft.find((d) => d.key === editingRhKey) ?? null) : null),
+    [rhDraft, editingRhKey],
   );
 
   useEffect(() => {
@@ -113,6 +139,14 @@ export function AdminDailyChecklistPage() {
       editDialogRef.current?.close();
     }
   }, [editingKey, editingItem]);
+
+  useEffect(() => {
+    if (editingRhKey && editingRhItem) {
+      if (!editRhDialogRef.current?.open) editRhDialogRef.current?.showModal();
+    } else {
+      editRhDialogRef.current?.close();
+    }
+  }, [editingRhKey, editingRhItem]);
 
   useEffect(() => {
     if (me.error instanceof ApiError && me.error.code === "unauthorized") {
@@ -140,23 +174,41 @@ export function AdminDailyChecklistPage() {
     setEditingKey(null);
   }, [checklist.data]);
 
+  useEffect(() => {
+    if (!rhFields.data) return;
+    setRhDraft(toRhDraft(rhFields.data.items));
+    setEditingRhKey(null);
+  }, [rhFields.data]);
+
   const mutation = useMutation({
-    mutationFn: () =>
-      saveAdminVesselChecklist(
-        vesselId,
-        draft.map((d, i) => ({
-          code: d.code.trim() || slugHint(d.label),
-          label: d.label.trim(),
-          order: i + 1,
-          is_active: d.is_active,
-        })),
-      ),
+    mutationFn: async () => {
+      const checklistBody = draft.map((d, i) => ({
+        code: d.code.trim() || slugHint(d.label),
+        label: d.label.trim(),
+        order: i + 1,
+        is_active: d.is_active,
+      }));
+      const rhBody = rhDraft.map((d, i) => ({
+        field_key: d.field_key,
+        label: d.label.trim(),
+        order: i + 1,
+        is_active: d.is_active,
+      }));
+      const [clRes, rhRes] = await Promise.all([
+        saveAdminVesselChecklist(vesselId, checklistBody),
+        saveAdminVesselRHFields(vesselId, rhBody),
+      ]);
+      return { checklist: clRes, rh: rhRes };
+    },
     onSuccess: async (res) => {
       setOkMsg("Form harian kapal disimpan.");
       setFormError(null);
-      setDraft(toDraft(res.items));
+      setDraft(toDraft(res.checklist.items));
+      setRhDraft(toRhDraft(res.rh.items));
       setEditingKey(null);
+      setEditingRhKey(null);
       await queryClient.invalidateQueries({ queryKey: ["admin-daily-checklist", vesselId] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-daily-rh", vesselId] });
       await queryClient.invalidateQueries({ queryKey: ["checklist-meta"] });
     },
     onError: (err) => {
@@ -212,9 +264,30 @@ export function AdminDailyChecklistPage() {
     setEditingKey(null);
   }
 
+  function closeRhEditDialog() {
+    editRhDialogRef.current?.close();
+    setEditingRhKey(null);
+  }
+
+  function patchRhItem(key: string, patch: Partial<RhDraftItem>) {
+    setRhDraft((prev) => prev.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  }
+
+  function moveRhItem(index: number, dir: -1 | 1) {
+    const next = index + dir;
+    if (next < 0 || next >= rhDraft.length) return;
+    setRhDraft((prev) => {
+      const copy = [...prev];
+      [copy[index], copy[next]] = [copy[next], copy[index]];
+      return copy;
+    });
+  }
+
   const vesselName = vessels.data?.items.find((v) => v.id === vesselId)?.name ?? "";
   const activeCount = useMemo(() => draft.filter((d) => d.is_active).length, [draft]);
-  const ready = !!vesselId && !checklist.isLoading && !checklist.isError;
+  const rhActiveCount = useMemo(() => rhDraft.filter((d) => d.is_active).length, [rhDraft]);
+  const ready =
+    !!vesselId && !checklist.isLoading && !checklist.isError && !rhFields.isLoading && !rhFields.isError;
 
   if (!me.data) {
     return (
@@ -232,12 +305,15 @@ export function AdminDailyChecklistPage() {
         <div>
           <p>Kelola form</p>
           <h1>Form harian</h1>
-          <span>Atur daftar item daily check per kapal. Hanya item aktif yang muncul di aplikasi KKM.</span>
+          <span>
+            Atur checklist harian dan slot running hours per kapal. Hanya baris aktif yang muncul di form KKM.
+          </span>
         </div>
         {ready && draft.length > 0 ? (
           <div className="row row--wrap admin-legend">
-            <span className="badge badge--info">{activeCount} aktif</span>
-            <span className="badge">{draft.length} item</span>
+            <span className="badge badge--info">{activeCount} checklist aktif</span>
+            <span className="badge">{draft.length} item checklist</span>
+            <span className="badge badge--info">{rhActiveCount} RH aktif</span>
           </div>
         ) : null}
       </header>
@@ -279,14 +355,19 @@ export function AdminDailyChecklistPage() {
         </p>
       </section>
 
-      {checklist.isLoading ? (
+      {checklist.isLoading || rhFields.isLoading ? (
         <section className="admin-dashboard-loading" role="status">
-          Memuat checklist kapal…
+          Memuat form harian kapal…
         </section>
       ) : null}
       {checklist.isError ? (
         <p className="field__error" role="alert">
           {checklist.error instanceof ApiError ? checklist.error.message : "Gagal memuat checklist."}
+        </p>
+      ) : null}
+      {rhFields.isError ? (
+        <p className="field__error" role="alert">
+          {rhFields.error instanceof ApiError ? rhFields.error.message : "Gagal memuat field running hours."}
         </p>
       ) : null}
 
@@ -418,6 +499,75 @@ export function AdminDailyChecklistPage() {
         </section>
       ) : null}
 
+      {ready && rhDraft.length > 0 ? (
+        <section className="admin-dashboard-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <p>Running hours</p>
+              <h2>{vesselName}</h2>
+            </div>
+          </div>
+          <p className="t-footnote t-secondary">
+            Lima slot tetap (ME/P, ME/S, AE 1–3). Atur label tampilan, urutan, dan aktif/nonaktif di form KKM. Kolom
+            database tidak berubah.
+          </p>
+
+          <div className="table-wrap admin-template-table-wrap">
+            <table className="table admin-template-table">
+              <thead>
+                <tr>
+                  <th className="num !text-center" scope="col">
+                    No
+                  </th>
+                  <th className="!text-center" scope="col">
+                    Label (KKM)
+                  </th>
+                  <th className="!text-center" scope="col">
+                    Field
+                  </th>
+                  <th className="!text-center" scope="col">
+                    Status
+                  </th>
+                  <th className="admin-template-actions !text-center" scope="col">
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rhDraft.map((item, idx) => (
+                  <tr key={item.key}>
+                    <td className="num">{idx + 1}</td>
+                    <td>
+                      <span className="t-subhead">{item.label.trim() || "—"}</span>
+                    </td>
+                    <td>
+                      <span className="admin-template-code">{item.field_key}</span>
+                    </td>
+                    <td>
+                      <span className={item.is_active ? "badge badge--success" : "badge"}>
+                        {item.is_active ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                    <td>
+                      <AdminItemActionButtons
+                        idx={idx}
+                        total={rhDraft.length}
+                        label={item.label}
+                        onEdit={() => setEditingRhKey(item.key)}
+                        onDelete={() => undefined}
+                        onMoveUp={() => moveRhItem(idx, -1)}
+                        onMoveDown={() => moveRhItem(idx, +1)}
+                        hideDelete
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
       <dialog
         ref={editDialogRef}
         className="modal"
@@ -446,6 +596,54 @@ export function AdminDailyChecklistPage() {
             </div>
             <div className="modal__actions">
               <button type="button" className="btn btn--tinted" onClick={closeEditDialog}>
+                Selesai
+              </button>
+            </div>
+          </>
+        ) : null}
+      </dialog>
+
+      <dialog
+        ref={editRhDialogRef}
+        className="modal"
+        aria-labelledby="edit-rh-title"
+        onClose={() => setEditingRhKey(null)}
+        onCancel={(e) => {
+          e.preventDefault();
+          closeRhEditDialog();
+        }}
+      >
+        {editingRhItem ? (
+          <>
+            <div className="modal__header">
+              <p className="banner__title" id="edit-rh-title">
+                Edit field running hours
+              </p>
+              <p className="t-footnote t-secondary">Field: {editingRhItem.field_key}</p>
+            </div>
+            <div className="modal__body stack">
+              <div className="field">
+                <label className="field__label" htmlFor="rh-label-edit">
+                  Label (tampil di KKM)
+                </label>
+                <input
+                  id="rh-label-edit"
+                  className="input"
+                  value={editingRhItem.label}
+                  onChange={(e) => patchRhItem(editingRhItem.key, { label: e.target.value })}
+                />
+              </div>
+              <label className="admin-template-active check">
+                <input
+                  type="checkbox"
+                  checked={editingRhItem.is_active}
+                  onChange={(e) => patchRhItem(editingRhItem.key, { is_active: e.target.checked })}
+                />
+                <span>Aktif di form KKM</span>
+              </label>
+            </div>
+            <div className="modal__actions">
+              <button type="button" className="btn btn--tinted" onClick={closeRhEditDialog}>
                 Selesai
               </button>
             </div>

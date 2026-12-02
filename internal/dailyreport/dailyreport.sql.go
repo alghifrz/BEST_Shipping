@@ -24,6 +24,19 @@ func (q *Queries) CountVesselChecklistItems(ctx context.Context, vesselID string
 	return column_1, err
 }
 
+const countVesselRHFields = `-- name: CountVesselRHFields :one
+SELECT COUNT(*)::int
+FROM vessel_daily_rh_fields
+WHERE vessel_id = $1
+`
+
+func (q *Queries) CountVesselRHFields(ctx context.Context, vesselID string) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countVesselRHFields, vesselID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteDailyReportItems = `-- name: DeleteDailyReportItems :exec
 DELETE FROM daily_report_items WHERE daily_report_id = $1
 `
@@ -55,6 +68,16 @@ WHERE vessel_id = $1
 
 func (q *Queries) DeleteVesselChecklistItems(ctx context.Context, vesselID string) error {
 	_, err := q.db.ExecContext(ctx, deleteVesselChecklistItems, vesselID)
+	return err
+}
+
+const deleteVesselRHFields = `-- name: DeleteVesselRHFields :exec
+DELETE FROM vessel_daily_rh_fields
+WHERE vessel_id = $1
+`
+
+func (q *Queries) DeleteVesselRHFields(ctx context.Context, vesselID string) error {
+	_, err := q.db.ExecContext(ctx, deleteVesselRHFields, vesselID)
 	return err
 }
 
@@ -458,6 +481,43 @@ func (q *Queries) InsertVesselChecklistItem(ctx context.Context, arg InsertVesse
 	return i, err
 }
 
+const insertVesselRHField = `-- name: InsertVesselRHField :one
+INSERT INTO vessel_daily_rh_fields (
+    vessel_id, field_key, label, sort_order, is_active
+) VALUES ($1, $2, $3, $4, $5)
+RETURNING id, vessel_id, field_key, label, sort_order, is_active, created_at, updated_at
+`
+
+type InsertVesselRHFieldParams struct {
+	VesselID  string
+	FieldKey  string
+	Label     string
+	SortOrder int32
+	IsActive  bool
+}
+
+func (q *Queries) InsertVesselRHField(ctx context.Context, arg InsertVesselRHFieldParams) (VesselDailyRhField, error) {
+	row := q.db.QueryRowContext(ctx, insertVesselRHField,
+		arg.VesselID,
+		arg.FieldKey,
+		arg.Label,
+		arg.SortOrder,
+		arg.IsActive,
+	)
+	var i VesselDailyRhField
+	err := row.Scan(
+		&i.ID,
+		&i.VesselID,
+		&i.FieldKey,
+		&i.Label,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listActiveVesselChecklistItems = `-- name: ListActiveVesselChecklistItems :many
 SELECT id, vessel_id, code, label, sort_order, is_active, created_at, updated_at
 FROM vessel_daily_checklist_items
@@ -478,6 +538,45 @@ func (q *Queries) ListActiveVesselChecklistItems(ctx context.Context, vesselID s
 			&i.ID,
 			&i.VesselID,
 			&i.Code,
+			&i.Label,
+			&i.SortOrder,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveVesselRHFields = `-- name: ListActiveVesselRHFields :many
+SELECT id, vessel_id, field_key, label, sort_order, is_active, created_at, updated_at
+FROM vessel_daily_rh_fields
+WHERE vessel_id = $1 AND is_active = true
+ORDER BY sort_order, field_key
+`
+
+func (q *Queries) ListActiveVesselRHFields(ctx context.Context, vesselID string) ([]VesselDailyRhField, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveVesselRHFields, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VesselDailyRhField
+	for rows.Next() {
+		var i VesselDailyRhField
+		if err := rows.Scan(
+			&i.ID,
+			&i.VesselID,
+			&i.FieldKey,
 			&i.Label,
 			&i.SortOrder,
 			&i.IsActive,
@@ -519,6 +618,62 @@ func (q *Queries) ListActiveVessels(ctx context.Context) ([]Vessel, error) {
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDailyRHByVesselDateRange = `-- name: ListDailyRHByVesselDateRange :many
+SELECT
+    report_date,
+    rh_me_p, rh_me_s, rh_ae_1, rh_ae_2, rh_ae_3
+FROM daily_reports
+WHERE vessel_id = $1
+  AND report_date >= $2
+  AND report_date <= $3
+ORDER BY report_date
+`
+
+type ListDailyRHByVesselDateRangeParams struct {
+	VesselID     string
+	ReportDate   time.Time
+	ReportDate_2 time.Time
+}
+
+type ListDailyRHByVesselDateRangeRow struct {
+	ReportDate time.Time
+	RhMeP      sql.NullString
+	RhMeS      sql.NullString
+	RhAe1      sql.NullString
+	RhAe2      sql.NullString
+	RhAe3      sql.NullString
+}
+
+func (q *Queries) ListDailyRHByVesselDateRange(ctx context.Context, arg ListDailyRHByVesselDateRangeParams) ([]ListDailyRHByVesselDateRangeRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDailyRHByVesselDateRange, arg.VesselID, arg.ReportDate, arg.ReportDate_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDailyRHByVesselDateRangeRow
+	for rows.Next() {
+		var i ListDailyRHByVesselDateRangeRow
+		if err := rows.Scan(
+			&i.ReportDate,
+			&i.RhMeP,
+			&i.RhMeS,
+			&i.RhAe1,
+			&i.RhAe2,
+			&i.RhAe3,
 		); err != nil {
 			return nil, err
 		}
@@ -803,6 +958,45 @@ func (q *Queries) ListVesselIDsReportedOnDate(ctx context.Context, reportDate ti
 			return nil, err
 		}
 		items = append(items, vessel_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVesselRHFields = `-- name: ListVesselRHFields :many
+SELECT id, vessel_id, field_key, label, sort_order, is_active, created_at, updated_at
+FROM vessel_daily_rh_fields
+WHERE vessel_id = $1
+ORDER BY sort_order, field_key
+`
+
+func (q *Queries) ListVesselRHFields(ctx context.Context, vesselID string) ([]VesselDailyRhField, error) {
+	rows, err := q.db.QueryContext(ctx, listVesselRHFields, vesselID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VesselDailyRhField
+	for rows.Next() {
+		var i VesselDailyRhField
+		if err := rows.Scan(
+			&i.ID,
+			&i.VesselID,
+			&i.FieldKey,
+			&i.Label,
+			&i.SortOrder,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

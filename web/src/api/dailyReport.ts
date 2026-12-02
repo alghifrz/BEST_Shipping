@@ -6,6 +6,12 @@ export type ChecklistMeta = {
   order: number;
 };
 
+export type RHFieldMeta = {
+  field_key: string;
+  label: string;
+  order: number;
+};
+
 export type ReportItemInput = {
   code: string;
   value: "baik" | "kurang_baik";
@@ -88,7 +94,7 @@ export type MissingVessel = {
   name: string;
 };
 
-export function fetchChecklistMeta(vesselId: string): Promise<{ items: ChecklistMeta[] }> {
+export function fetchChecklistMeta(vesselId: string): Promise<{ items: ChecklistMeta[]; rh_fields: RHFieldMeta[] }> {
   return apiFetch(`/api/meta/checklist-items?vessel_id=${encodeURIComponent(vesselId)}`);
 }
 

@@ -141,6 +141,7 @@ func registerModules(r chi.Router, cfg config.Config, conn *sql.DB) {
 	dailySvc.SetUploadDir(cfg.UploadDir)
 	pmsSvc := pms.NewService(conn)
 	pmsSvc.SetCurrentRHReader(dailySvc)
+	pmsSvc.SetVesselRHInRangeReader(dailySvc)
 	// Hanya running hours yang disinkron Daily → PMS (bukan centang tugas).
 	dailySvc.SetAfterSubmit(func(ctx context.Context, vesselID, reportDate string) error {
 		_ = pmsSvc.DismissDailyMissing(ctx, vesselID, reportDate)

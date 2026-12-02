@@ -7,6 +7,7 @@ import {
   fetchVesselPMSAssignment,
   seedVesselEngineSlots,
   setVesselDeckCategory,
+  setVesselEngineCategory,
   setVesselEngineSlot,
 } from "../api/pmsAdmin";
 import { fetchVessels } from "../api/vessels";
@@ -69,8 +70,19 @@ export function AdminPMSVesselPage() {
   });
 
   const toggleEngine = useMutation({
-    mutationFn: ({ vesselEquipmentId, enabled }: { vesselEquipmentId: string; enabled: boolean }) =>
-      setVesselEngineSlot(vesselEquipmentId, enabled),
+    mutationFn: (input: {
+      vesselEquipmentId?: string;
+      equipmentTypeId?: string;
+      enabled: boolean;
+    }) => {
+      if (input.vesselEquipmentId) {
+        return setVesselEngineSlot(input.vesselEquipmentId, input.enabled);
+      }
+      if (input.equipmentTypeId) {
+        return setVesselEngineCategory(vesselId, input.equipmentTypeId, input.enabled);
+      }
+      return Promise.reject(new Error("Penugasan Engine tidak valid"));
+    },
     onSuccess: (data) => {
       queryClient.setQueryData(["admin-pms-vessel", vesselId, department], data);
       setFormError(null);
@@ -193,7 +205,7 @@ export function AdminPMSVesselPage() {
         <p className="t-footnote t-secondary">
           {department === "deck"
             ? "Centang kategori Deck yang berlaku untuk kapal ini. Nonaktif = tidak muncul di aplikasi KKM."
-            : "Aktifkan slot peralatan Engine yang dipasang di kapal. Inisialisasi slot dulu jika daftar masih kosong."}
+            : "Aktifkan slot Engine yang terpasang di kapal. Kategori baru dari Form PMS muncul di daftar (belum centang) setelah slot standar diinisialisasi."}
         </p>
       </section>
 
@@ -345,7 +357,7 @@ export function AdminPMSVesselPage() {
               </thead>
               <tbody>
                 {engineItems.map((row, index) => (
-                  <tr key={row.vessel_equipment_id}>
+                  <tr key={row.vessel_equipment_id ?? row.equipment_type_id}>
                     <td className="num">{index + 1}</td>
                     <td>{row.vessel_label}</td>
                     <td>
@@ -358,10 +370,17 @@ export function AdminPMSVesselPage() {
                           checked={row.enabled}
                           disabled={busy}
                           onChange={(e) =>
-                            toggleEngine.mutate({
-                              vesselEquipmentId: row.vessel_equipment_id,
-                              enabled: e.target.checked,
-                            })
+                            toggleEngine.mutate(
+                              row.vessel_equipment_id
+                                ? {
+                                    vesselEquipmentId: row.vessel_equipment_id,
+                                    enabled: e.target.checked,
+                                  }
+                                : {
+                                    equipmentTypeId: row.equipment_type_id,
+                                    enabled: e.target.checked,
+                                  },
+                            )
                           }
                         />
                         <span>{row.enabled ? "Aktif" : "Nonaktif"}</span>

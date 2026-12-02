@@ -6,16 +6,19 @@ import { ApiError } from "../api/client";
 import {
   fetchDeckOverview,
   fetchEngineOverview,
+  currentPeriodWIB,
   fetchPMSRecap,
   PMS_MONTH_SHORT,
   pmsDeptLabel,
   pmsPercentBadge,
 } from "../api/pms";
+import { fetchFleetMonthlySummary } from "../api/pmsAdmin";
 import { fetchVessels } from "../api/vessels";
 import { AdminShell } from "../components/AdminShell";
 import {
   actionableTaskCount,
   pmsDueStatusBadge,
+  pmsMonthlyPercentBadge,
   pmsTaskStats,
 } from "../lib/pms";
 
@@ -54,6 +57,7 @@ export function AdminPMSPage() {
   });
 
   const [year, setYear] = useState(currentYearWIB());
+  const [summaryMonth, setSummaryMonth] = useState(() => Number(currentPeriodWIB().slice(5, 7)));
   const [dept, setDept] = useState<DeptFilter>("all");
   const [vesselId, setVesselId] = useState("");
   const vesselList = vessels.data?.items ?? [];
@@ -80,6 +84,23 @@ export function AdminPMSPage() {
     queryFn: () => fetchPMSRecap(year),
     enabled: me.data?.role === "admin",
   });
+
+  const fleetSummary = useQuery({
+    queryKey: ["pms", "fleet-summary", year, summaryMonth],
+    queryFn: () => fetchFleetMonthlySummary(year, summaryMonth),
+    enabled: enabled,
+  });
+
+  const complianceByVessel = useMemo(() => {
+    const map = new Map<
+      string,
+      { engine: { plan: number; done: number; percent: number }; deck: { plan: number; done: number; percent: number } }
+    >();
+    for (const item of fleetSummary.data?.items ?? []) {
+      map.set(item.vessel_id, { engine: item.engine, deck: item.deck });
+    }
+    return map;
+  }, [fleetSummary.data]);
 
   const trackingLink = useMemo(() => {
     const p = new URLSearchParams();
@@ -171,6 +192,11 @@ export function AdminPMSPage() {
     return [y - 1, y, y + 1];
   }, []);
 
+  const summaryMonthLabel = useMemo(() => {
+    const name = PMS_MONTH_SHORT[summaryMonth - 1] ?? String(summaryMonth);
+    return `${name} ${year}`;
+  }, [summaryMonth, year]);
+
   async function onLogout() {
     await logout();
     queryClient.clear();
@@ -261,7 +287,7 @@ export function AdminPMSPage() {
             </button>
           ))}
         </div>
-        <div className="toolbar">
+        <div className="toolbar row--wrap">
           <div className="field admin-template-vessel">
             <label className="field__label" htmlFor="pms-monitor-vessel">
               Kapal
@@ -280,10 +306,45 @@ export function AdminPMSPage() {
               ))}
             </select>
           </div>
+          <div className="field">
+            <label className="field__label" htmlFor="pms-summary-month">
+              Bulan ringkasan
+            </label>
+            <select
+              id="pms-summary-month"
+              className="select"
+              value={summaryMonth}
+              onChange={(e) => setSummaryMonth(Number(e.target.value))}
+            >
+              {PMS_MONTH_SHORT.map((label, idx) => (
+                <option key={label} value={idx + 1}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="pms-summary-year">
+              Tahun
+            </label>
+            <select
+              id="pms-summary-year"
+              className="select"
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+            >
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <p className="t-footnote t-secondary">
-          Pilih kapal untuk ringkasan di bawah, atau buka{" "}
-          <Link to={trackingLink}>matriks pelacakan</Link> per rentang tanggal.
+          Ringkasan kapal untuk {summaryMonthLabel}. Skor = kepatuhan bulan ({`selesai ÷ target × 100%`}, dari
+          centangan PMS). Di bawah 80% ditandai merah. Perlu/lewat = status jatuh tempo saat ini. Buka{" "}
+          <Link to={trackingLink}>matriks pelacakan</Link> untuk detail harian.
         </p>
       </section>
 
@@ -314,37 +375,62 @@ export function AdminPMSPage() {
             <div>
               <p>Ringkasan</p>
               <h2>{vesselId ? selectedRow?.vesselName : "Semua kapal"}</h2>
+              <span className="t-footnote t-muted">{summaryMonthLabel}</span>
             </div>
           </div>
 
           <div className="table-wrap admin-template-table-wrap">
-            <table className="table admin-template-table">
+            <table className="table admin-template-table admin-pms-summary-table">
               <thead>
-                <tr>
-                  <th scope="col">Kapal</th>
+                <tr className="admin-pms-summary-head">
+                  <th rowSpan={2} scope="col">
+                    Kapal
+                  </th>
+                  {(dept === "all" || dept === "engine") && (
+                    <th colSpan={4} scope="colgroup" className="admin-pms-summary-dept admin-pms-summary-dept--engine">
+                      Engine
+                    </th>
+                  )}
+                  {(dept === "all" || dept === "deck") && (
+                    <th colSpan={4} scope="colgroup" className="admin-pms-summary-dept admin-pms-summary-dept--deck">
+                      Deck
+                    </th>
+                  )}
+                </tr>
+                <tr className="admin-pms-summary-subhead">
                   {(dept === "all" || dept === "engine") && (
                     <>
-                      <th className="num" scope="col">
-                        Slot E
+                      <th className="num" scope="col" title="Slot peralatan aktif">
+                        Slot
                       </th>
                       <th className="num" scope="col">
-                        Perlu E
+                        Perlu
                       </th>
                       <th className="num" scope="col">
-                        Lewat E
+                        Lewat
+                      </th>
+                      <th className="num" scope="col" title="Kepatuhan bulan (selesai ÷ target)">
+                        Skor %
                       </th>
                     </>
                   )}
                   {(dept === "all" || dept === "deck") && (
                     <>
-                      <th className="num" scope="col">
-                        Kat. D
+                      <th
+                        className={`num${dept === "all" ? " admin-pms-summary-deck-start" : ""}`}
+                        scope="col"
+                        title="Kategori aktif"
+                      >
+                        Kategori
                       </th>
                       <th className="num" scope="col">
-                        Perlu D
+                        Perlu
                       </th>
                       <th className="num" scope="col">
-                        Lewat D
+                        Lewat
+                      </th>
+                      <th className="num" scope="col" title="Kepatuhan bulan (selesai ÷ target)">
+                        Skor %
                       </th>
                     </>
                   )}
@@ -353,6 +439,8 @@ export function AdminPMSPage() {
               <tbody>
                 {filteredRows.map((row) => {
                   const err = row.engineError || row.deckError;
+                  const compliance = complianceByVessel.get(row.vesselId);
+                  const summaryBusy = fleetSummary.isLoading || fleetSummary.isFetching;
                   return (
                     <tr key={row.vesselId}>
                       <td>
@@ -381,11 +469,27 @@ export function AdminPMSPage() {
                               </span>
                             )}
                           </td>
+                          <td className="num">
+                            {err || summaryBusy ? (
+                              "…"
+                            ) : compliance ? (
+                              <span
+                                className={pmsMonthlyPercentBadge(compliance.engine.percent)}
+                                title={`${compliance.engine.done.toLocaleString("id-ID")} dari ${compliance.engine.plan.toLocaleString("id-ID")} target`}
+                              >
+                                {compliance.engine.percent}%
+                              </span>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                         </>
                       )}
                       {(dept === "all" || dept === "deck") && (
                         <>
-                          <td className="num">{row.deckLoading ? "…" : row.deckCategories}</td>
+                          <td className={`num${dept === "all" ? " admin-pms-summary-deck-start" : ""}`}>
+                            {row.deckLoading ? "…" : row.deckCategories}
+                          </td>
                           <td className="num">
                             {err ? "—" : (
                               <span className={row.deckStats.perlu > 0 ? "badge badge--warning" : "badge"}>
@@ -398,6 +502,20 @@ export function AdminPMSPage() {
                               <span className={row.deckStats.lewat > 0 ? "badge badge--danger" : "badge"}>
                                 {row.deckStats.lewat}
                               </span>
+                            )}
+                          </td>
+                          <td className="num">
+                            {err || summaryBusy ? (
+                              "…"
+                            ) : compliance ? (
+                              <span
+                                className={pmsMonthlyPercentBadge(compliance.deck.percent)}
+                                title={`${compliance.deck.done.toLocaleString("id-ID")} dari ${compliance.deck.plan.toLocaleString("id-ID")} target`}
+                              >
+                                {compliance.deck.percent}%
+                              </span>
+                            ) : (
+                              "—"
                             )}
                           </td>
                         </>

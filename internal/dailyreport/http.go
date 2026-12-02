@@ -40,6 +40,8 @@ func Register(r chi.Router, authSvc *auth.Service, deps Deps) {
 		ar.Use(auth.RequireAuth(authSvc))
 		ar.Get("/daily-checklist", h.getVesselChecklist)
 		ar.Put("/daily-checklist", h.saveVesselChecklist)
+		ar.Get("/daily-running-hours", h.getVesselRHFields)
+		ar.Put("/daily-running-hours", h.saveVesselRHFields)
 	})
 }
 
@@ -268,7 +270,12 @@ func (h handlers) checklistMeta(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	rhFields, err := h.svc.ListActiveRHFieldsForVessel(r.Context(), vesselID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "rh_fields": rhFields})
 }
 
 func (h handlers) getVesselChecklist(w http.ResponseWriter, r *http.Request) {
@@ -296,6 +303,38 @@ func (h handlers) saveVesselChecklist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := h.svc.SaveVesselChecklistAdmin(r.Context(), actor, chi.URLParam(r, "vesselID"), body)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h handlers) getVesselRHFields(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	items, err := h.svc.GetVesselRHFieldsAdmin(r.Context(), actor, chi.URLParam(r, "vesselID"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h handlers) saveVesselRHFields(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "Silakan masuk terlebih dahulu")
+		return
+	}
+	var body SaveVesselRHFieldsInput
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	items, err := h.svc.SaveVesselRHFieldsAdmin(r.Context(), actor, chi.URLParam(r, "vesselID"), body)
 	if err != nil {
 		writeServiceError(w, err)
 		return

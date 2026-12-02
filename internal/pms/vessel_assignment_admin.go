@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/diuk-solution/best-fleet/internal/audit"
@@ -21,7 +22,7 @@ type VesselDeckCategoryAssignmentDTO struct {
 }
 
 type VesselEngineSlotAssignmentDTO struct {
-	VesselEquipmentID string  `json:"vessel_equipment_id"`
+	VesselEquipmentID string  `json:"vessel_equipment_id,omitempty"`
 	VesselLabel       string  `json:"vessel_label"`
 	Position          *string `json:"position"`
 	EquipmentTypeID   string  `json:"equipment_type_id"`
@@ -102,7 +103,9 @@ func (s *Service) VesselPMSAssignmentAdmin(ctx context.Context, actor auth.Princ
 		return nil, err
 	}
 	out.EngineItems = make([]VesselEngineSlotAssignmentDTO, 0, len(rows))
+	typeOnVessel := make(map[string]bool, len(rows))
 	for _, r := range rows {
+		typeOnVessel[r.EquipmentTypeID] = true
 		item := VesselEngineSlotAssignmentDTO{
 			VesselEquipmentID: r.VesselEquipmentID,
 			VesselLabel:       r.VesselLabel,
@@ -116,6 +119,29 @@ func (s *Service) VesselPMSAssignmentAdmin(ctx context.Context, actor auth.Princ
 			item.Position = &pos
 		}
 		out.EngineItems = append(out.EngineItems, item)
+	}
+
+	// New Engine categories (master catalog) with no slot on this vessel yet — show unchecked, like Deck.
+	if out.EngineSeeded {
+		types, err := q.ListEquipmentTypesByDepartment(ctx, DeptEngine)
+		if err != nil {
+			return nil, err
+		}
+		for _, et := range types {
+			if typeOnVessel[et.ID] {
+				continue
+			}
+			out.EngineItems = append(out.EngineItems, VesselEngineSlotAssignmentDTO{
+				VesselLabel:       et.Name,
+				EquipmentTypeID:   et.ID,
+				EquipmentTypeCode: et.Code,
+				EquipmentTypeName: et.Name,
+				Enabled:           false,
+			})
+		}
+		sort.SliceStable(out.EngineItems, func(i, j int) bool {
+			return strings.ToLower(out.EngineItems[i].VesselLabel) < strings.ToLower(out.EngineItems[j].VesselLabel)
+		})
 	}
 	return out, nil
 }
@@ -202,6 +228,72 @@ func (s *Service) SetVesselDeckCategory(ctx context.Context, actor auth.Principa
 		return nil, err
 	}
 	return s.VesselPMSAssignmentAdmin(ctx, actor, vesselID, DeptDeck)
+}
+
+func (s *Service) SetVesselEngineCategory(ctx context.Context, actor auth.Principal, vesselID, equipmentTypeID string, enabled bool) (*VesselPMSAssignmentDTO, error) {
+	if err := s.requireAdmin(actor); err != nil {
+		return nil, err
+	}
+	err := platformdb.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		q, qErr := s.q(tx)
+		if qErr != nil {
+			return qErr
+		}
+		et, err := q.GetEquipmentTypeByID(ctx, equipmentTypeID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
+		if et.Department != DeptEngine {
+			return fmt.Errorf("%w: kategori bukan Engine", ErrValidation)
+		}
+		if _, err := q.GetVesselForPMS(ctx, vesselID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
+
+		_, err = q.GetVesselEquipmentByVesselAndType(ctx, GetVesselEquipmentByVesselAndTypeParams{
+			VesselID: vesselID, EquipmentTypeID: equipmentTypeID,
+		})
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("%w: kategori ini sudah punya slot di kapal; gunakan baris slot yang ada", ErrValidation)
+		}
+
+		if !enabled {
+			return nil
+		}
+
+		row, insErr := q.InsertVesselEquipment(ctx, InsertVesselEquipmentParams{
+			VesselID:        vesselID,
+			EquipmentTypeID: equipmentTypeID,
+			Label:           et.Name,
+			Position:        sql.NullString{},
+			IsActive:        true,
+		})
+		if insErr != nil {
+			return insErr
+		}
+		return audit.Record(ctx, tx, audit.Entry{
+			ActorUserID: &actor.UserID,
+			ActorLabel:  actor.DisplayName,
+			Action:      "vessel_equipment.create",
+			EntityType:  "vessel_equipment",
+			EntityID:    row.ID,
+			NewValue:    mustJSON(map[string]any{"vessel_id": vesselID, "equipment_type_id": equipmentTypeID, "enabled": true}),
+			Source:      "admin_ui",
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.VesselPMSAssignmentAdmin(ctx, actor, vesselID, DeptEngine)
 }
 
 func (s *Service) SetVesselEngineSlot(ctx context.Context, actor auth.Principal, vesselEquipmentID string, enabled bool) (*VesselPMSAssignmentDTO, error) {
