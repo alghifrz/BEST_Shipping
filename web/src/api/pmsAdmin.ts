@@ -181,7 +181,7 @@ export type PMSTrackingRow = {
   vessel_equipment_id: string;
   task_template_id: string;
   title: string;
-  interval_kind: string;
+  interval_kind: EngineTask["interval_kind"];
   interval_value: number | null;
   last_done_on: string | null;
   next_due_on: string | null;

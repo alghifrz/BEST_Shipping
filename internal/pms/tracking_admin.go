@@ -28,14 +28,14 @@ type PMSTrackingRowDTO struct {
 }
 
 type VesselPMSTrackingDTO struct {
-	VesselID   string                  `json:"vessel_id"`
-	VesselName string                  `json:"vessel_name"`
-	FromDate   string                  `json:"from_date"`
-	ToDate     string                  `json:"to_date"`
-	Department string                  `json:"department"`
-	ColumnDays []string                `json:"column_days"`
-	RHRows     []PMSTrackingRHRowDTO   `json:"rh_rows,omitempty"`
-	Items      []PMSTrackingRowDTO     `json:"items"`
+	VesselID   string                `json:"vessel_id"`
+	VesselName string                `json:"vessel_name"`
+	FromDate   string                `json:"from_date"`
+	ToDate     string                `json:"to_date"`
+	Department string                `json:"department"`
+	ColumnDays []string              `json:"column_days"`
+	RHRows     []PMSTrackingRHRowDTO `json:"rh_rows,omitempty"`
+	Items      []PMSTrackingRowDTO   `json:"items"`
 }
 
 func parseWIBDate(s string) (time.Time, error) {

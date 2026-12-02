@@ -14,8 +14,8 @@ describe("pmsTaskMonthlyWeight", () => {
   it("sums score across tasks", () => {
     const score = pmsMonthlyScore(
       [
-        { interval_kind: "DAILY", interval_value: null } as const,
-        { interval_kind: "WEEKLY", interval_value: null } as const,
+        { interval_kind: "DAILY", interval_value: null },
+        { interval_kind: "WEEKLY", interval_value: null },
       ],
       2026,
       12,

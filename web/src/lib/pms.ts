@@ -1,5 +1,7 @@
 import type { EngineTask } from "../api/pms";
 
+export type PMSIntervalFields = Pick<EngineTask, "interval_kind" | "interval_value">;
+
 export function trackingIntervalLabel(row: {
   interval_kind?: string;
   interval_value?: number | null;
@@ -132,11 +134,7 @@ export type PMSCompliance = {
 };
 
 export function pmsCompliancePercent(
-  tasks: {
-    interval_kind: string;
-    interval_value: number | null;
-    days?: { done: boolean }[];
-  }[],
+  tasks: (PMSIntervalFields & { days?: { done: boolean }[] })[],
   fromIso: string,
   toIso: string,
 ): PMSCompliance {
@@ -153,7 +151,7 @@ export function pmsCompliancePercent(
   return { plan, done, percent };
 }
 
-export function pmsMonthlyScore(tasks: EngineTask[], year: number, month: number): number {
+export function pmsMonthlyScore(tasks: PMSIntervalFields[], year: number, month: number): number {
   let total = 0;
   for (const task of tasks) {
     total += pmsTaskMonthlyWeight(task, year, month);
