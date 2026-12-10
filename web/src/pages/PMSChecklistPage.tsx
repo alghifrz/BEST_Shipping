@@ -10,6 +10,7 @@ import {
   submitPMSChecklist,
 } from "../api/pms";
 import { todayWIB } from "../api/dailyReport";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 import { AppChrome } from "../components/AppChrome";
 
@@ -113,27 +114,50 @@ export function PMSChecklistPage() {
 
       {detail.data ? (
         <>
-          <header className="stack stack--sm">
-            <p className="t-caption t-muted">
-              Checklist PMS{" "}
-              {detail.data.department === "engine"
-                ? "Engine"
-                : detail.data.department === "deck"
-                  ? "Deck"
-                  : detail.data.department}
-              {isAdmin ? " · tampilan admin" : ""}
-            </p>
-            <h1 className="t-title-1">{detail.data.vessel_name}</h1>
-            <p className="t-subhead t-secondary">Periode {detail.data.period}</p>
-            <div className="row row--wrap">
-              <span className={pmsStatusBadge(detail.data.status)}>
-                {PMS_STATUS_LABELS[detail.data.status] ?? detail.data.status}
-              </span>
-              <span className="badge badge--info">
-                {draft.filter((d) => d.status === "done").length}/{draft.length} selesai
-              </span>
-            </div>
-          </header>
+          {isAdmin ? (
+            <AdminPageHeader
+              eyebrow={`Checklist PMS ${
+                detail.data.department === "engine"
+                  ? "Engine"
+                  : detail.data.department === "deck"
+                    ? "Deck"
+                    : detail.data.department
+              }`}
+              title={detail.data.vessel_name}
+              description={`Periode ${detail.data.period}`}
+              actions={
+                <>
+                  <span className={pmsStatusBadge(detail.data.status)}>
+                    {PMS_STATUS_LABELS[detail.data.status] ?? detail.data.status}
+                  </span>
+                  <span className="badge badge--info">
+                    {draft.filter((d) => d.status === "done").length}/{draft.length} selesai
+                  </span>
+                </>
+              }
+            />
+          ) : (
+            <header className="stack stack--sm">
+              <p className="t-caption t-muted">
+                Checklist PMS{" "}
+                {detail.data.department === "engine"
+                  ? "Engine"
+                  : detail.data.department === "deck"
+                    ? "Deck"
+                    : detail.data.department}
+              </p>
+              <h1 className="t-title-1">{detail.data.vessel_name}</h1>
+              <p className="t-subhead t-secondary">Periode {detail.data.period}</p>
+              <div className="row row--wrap">
+                <span className={pmsStatusBadge(detail.data.status)}>
+                  {PMS_STATUS_LABELS[detail.data.status] ?? detail.data.status}
+                </span>
+                <span className="badge badge--info">
+                  {draft.filter((d) => d.status === "done").length}/{draft.length} selesai
+                </span>
+              </div>
+            </header>
+          )}
 
           {formError ? (
             <p className="field__error" role="alert">

@@ -11,6 +11,7 @@ import {
   todayWIB,
 } from "../api/dailyReport";
 import { fetchVessels } from "../api/vessels";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 
 function greetingName(name: string): string {
@@ -111,18 +112,18 @@ export function AdminDashboardPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-dashboard-header">
-        <div>
-          <p>{todayLongLabel()}</p>
-          <h1>{greetingName(me.data.display_name)}</h1>
-          <span>Ringkasan operasional armada hari ini.</span>
-        </div>
-        {!loading && stats.missingCount > 0 ? (
-          <Link to="/admin/laporan" className="btn btn--tinted">
-            {stats.missingCount} kapal belum lapor
-          </Link>
-        ) : null}
-      </header>
+      <AdminPageHeader
+        eyebrow={todayLongLabel()}
+        title={greetingName(me.data.display_name)}
+        description="Ringkasan operasional armada hari ini."
+        actions={
+          !loading && stats.missingCount > 0 ? (
+            <Link to="/admin/laporan" className="btn btn--tinted">
+              {stats.missingCount} kapal belum lapor
+            </Link>
+          ) : null
+        }
+      />
 
       {hasError ? (
         <div className="admin-dashboard-alert" role="alert">

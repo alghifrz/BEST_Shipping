@@ -14,6 +14,7 @@ import {
 } from "../api/pms";
 import { fetchFleetMonthlySummary } from "../api/pmsAdmin";
 import { fetchVessels } from "../api/vessels";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 import {
   actionableTaskCount,
@@ -215,30 +216,33 @@ export function AdminPMSPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-dashboard-header">
-        <div>
-          <p>Monitoring</p>
-          <h1>PMS armada</h1>
-          <span>
-            Status jatuh tempo Engine dan Deck dihitung saat dibaca. Data per kapal mengikuti penugasan PMS aktif.
-          </span>
-          <p className="t-footnote">
-            <Link to="/admin/pms-kapal">PMS per kapal</Link> ·{" "}
-            <Link to="/admin/form-pms">Master template</Link>
-          </p>
-        </div>
-        <div className="row row--wrap admin-legend">
-          <Link to={trackingLink} className="btn btn--tinted">
-            Matriks pelacakan
-          </Link>
-          <span className="badge badge--warning">
-            {fleetLoading ? "…" : fleetTotals.enginePerlu + fleetTotals.deckPerlu} perlu dicek
-          </span>
-          <span className="badge badge--danger">
-            {fleetLoading ? "…" : fleetTotals.engineLewat + fleetTotals.deckLewat} lewat
-          </span>
-        </div>
-      </header>
+      <AdminPageHeader
+        eyebrow="Monitoring"
+        title="Pantau PMS"
+        description={
+          <>
+            <span>
+              Status jatuh tempo Engine dan Deck dihitung saat dibaca. Data per kapal mengikuti penugasan PMS aktif.
+            </span>
+            <p className="t-footnote">
+              <Link to="/admin/pms-kapal">PMS kapal</Link> · <Link to="/admin/form-pms">Form PMS</Link>
+            </p>
+          </>
+        }
+        actions={
+          <>
+            <Link to={trackingLink} className="btn btn--tinted">
+              Matriks pelacakan
+            </Link>
+            <span className="badge badge--warning">
+              {fleetLoading ? "…" : fleetTotals.enginePerlu + fleetTotals.deckPerlu} perlu dicek
+            </span>
+            <span className="badge badge--danger">
+              {fleetLoading ? "…" : fleetTotals.engineLewat + fleetTotals.deckLewat} lewat
+            </span>
+          </>
+        }
+      />
 
       <section className="kpi-strip kpi-strip--3">
         <article className="island kpi-strip__item">

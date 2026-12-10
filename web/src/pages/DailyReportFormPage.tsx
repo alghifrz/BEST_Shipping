@@ -65,11 +65,14 @@ export function DailyReportFormPage() {
   const [rhValues, setRhValues] = useState<Record<string, string>>({});
   const [items, setItems] = useState<ReportItemInput[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
-  const [okMsg, setOkMsg] = useState<string | null>(null);
   const [draftHint, setDraftHint] = useState<string | null>(null);
   const [rhWarnings, setRhWarnings] = useState<string[] | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<{ message: string; reportId: string } | null>(
+    null,
+  );
   const draftHydrated = useRef("");
   const rhWarnDialogRef = useRef<HTMLDialogElement>(null);
+  const successDialogRef = useRef<HTMLDialogElement>(null);
 
   const previousRH = useQuery({
     queryKey: ["daily-reports", "previous-rh", vesselId, reportDate],
@@ -83,8 +86,23 @@ export function DailyReportFormPage() {
     if (dialog && !dialog.open) dialog.showModal();
   }, [rhWarnings]);
 
+  useEffect(() => {
+    if (!submitSuccess) return;
+    const dialog = successDialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, [submitSuccess]);
+
   function closeRhWarningDialog() {
     rhWarnDialogRef.current?.close();
+  }
+
+  function acknowledgeSubmitSuccess() {
+    const reportId = submitSuccess?.reportId;
+    successDialogRef.current?.close();
+    setSubmitSuccess(null);
+    if (reportId) {
+      navigate(`/laporan/${reportId}`, { replace: true });
+    }
   }
 
   useEffect(() => {
@@ -220,17 +238,21 @@ export function DailyReportFormPage() {
   const mutation = useMutation({
     mutationFn: (body: SubmitDailyReportInput) => submitDailyReport(body),
     onSuccess: async (detail) => {
-      setOkMsg(existingToday ? "Laporan diperbarui." : "Laporan terkirim.");
       setFormError(null);
       setRhWarnings(null);
       clearDailyReportDraft(vesselId, reportDate);
       setDraftHint(null);
       await queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
       await queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      navigate(`/laporan/${detail.id}`, { replace: true });
+      setSubmitSuccess({
+        message: existingToday
+          ? "Laporan harian berhasil diperbarui."
+          : "Form harian sudah berhasil dikirim.",
+        reportId: detail.id,
+      });
     },
     onError: (err) => {
-      setOkMsg(null);
+      setSubmitSuccess(null);
       if (err instanceof ApiError && err.code === "rh_warnings") {
         setRhWarnings(err.details.length ? err.details : [err.message]);
         setFormError(null);
@@ -276,7 +298,7 @@ export function DailyReportFormPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    setOkMsg(null);
+    setSubmitSuccess(null);
     setRhWarnings(null);
     if (!vesselId) {
       setFormError("Nama tugboat wajib dipilih.");
@@ -335,12 +357,6 @@ export function DailyReportFormPage() {
             {formError}
           </p>
         ) : null}
-        {okMsg ? (
-          <p className="t-body" role="status">
-            {okMsg}
-          </p>
-        ) : null}
-
         {draftHint ? (
           <p className="daily-draft-hint" role="status">
             {draftHint}
@@ -635,6 +651,34 @@ export function DailyReportFormPage() {
           </button>
           <button type="button" className="btn btn--plain" onClick={closeRhWarningDialog}>
             Perbaiki dulu
+          </button>
+        </div>
+      </dialog>
+
+      <dialog
+        ref={successDialogRef}
+        className="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="submit-success-title"
+        onClose={() => setSubmitSuccess(null)}
+        onCancel={(e) => {
+          e.preventDefault();
+          acknowledgeSubmitSuccess();
+        }}
+      >
+        <div className="modal__header">
+          <span className="banner__dot" aria-hidden="true" />
+          <p className="banner__title" id="submit-success-title">
+            Berhasil
+          </p>
+        </div>
+        <div className="modal__body">
+          <p className="t-body">{submitSuccess?.message ?? ""}</p>
+        </div>
+        <div className="modal__actions">
+          <button type="button" className="btn" onClick={acknowledgeSubmitSuccess}>
+            Oke
           </button>
         </div>
       </dialog>

@@ -17,6 +17,7 @@ import {
   type UpdatePMSTaskInput,
 } from "../api/pmsAdmin";
 import { AdminItemActionButtons } from "../components/AdminItemActions";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 import { intervalLabel } from "../lib/pms";
 
@@ -351,25 +352,30 @@ export function AdminPMSTasksPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-dashboard-header">
-        <div>
-          <p>Kelola form</p>
-          <h1>Form PMS</h1>
-          <span>
-            Master checklist Engine dan Deck: kategori, pekerjaan per kategori, dan interval. Berlaku untuk semua kapal.
-          </span>
-          <p className="t-footnote">
-            <Link to="/admin/pms-kapal">Penugasan per kapal</Link> — pilih kategori/slot yang aktif tiap kapal.
-          </p>
-        </div>
-        {catalog.data ? (
-          <div className="row row--wrap admin-legend">
-            <span className="badge badge--info">{categories.length} kategori</span>
-            <span className="badge">{activeTaskCount} aktif</span>
-            <span className="badge">{taskCount} pekerjaan</span>
-          </div>
-        ) : null}
-      </header>
+      <AdminPageHeader
+        eyebrow="Kelola form"
+        title="Form PMS"
+        description={
+          <>
+            <span>
+              Master checklist Engine dan Deck: kategori, pekerjaan per kategori, dan interval. Berlaku untuk semua
+              kapal.
+            </span>
+            <p className="t-footnote">
+              <Link to="/admin/pms-kapal">PMS kapal</Link> — pilih kategori/slot yang aktif tiap kapal.
+            </p>
+          </>
+        }
+        actions={
+          catalog.data ? (
+            <>
+              <span className="badge badge--info">{categories.length} kategori</span>
+              <span className="badge">{activeTaskCount} aktif</span>
+              <span className="badge">{taskCount} pekerjaan</span>
+            </>
+          ) : null
+        }
+      />
 
       {formError ? (
         <p className="field__error" role="alert">

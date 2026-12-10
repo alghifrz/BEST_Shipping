@@ -11,6 +11,7 @@ import {
   setVesselEngineSlot,
 } from "../api/pmsAdmin";
 import { fetchVessels } from "../api/vessels";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 
 type Department = "engine" | "deck";
@@ -144,19 +145,21 @@ export function AdminPMSVesselPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-dashboard-header">
-        <div>
-          <p>Penugasan</p>
-          <h1>PMS per kapal</h1>
-          <span>
-            Pilih kategori Deck atau slot Engine yang aktif untuk kapal tertentu. KKM hanya melihat yang diaktifkan.
-          </span>
-          <p className="t-footnote">
-            <Link to="/admin/form-pms">Master template PMS</Link> — kelola daftar pekerjaan global Engine dan Deck.
-          </p>
-        </div>
-        {legend ? <div className="row row--wrap admin-legend">{legend}</div> : null}
-      </header>
+      <AdminPageHeader
+        eyebrow="Penugasan"
+        title="PMS kapal"
+        description={
+          <>
+            <span>
+              Pilih kategori Deck atau slot Engine yang aktif untuk kapal tertentu. KKM hanya melihat yang diaktifkan.
+            </span>
+            <p className="t-footnote">
+              <Link to="/admin/form-pms">Form PMS</Link> — kelola daftar pekerjaan global Engine dan Deck.
+            </p>
+          </>
+        }
+        actions={legend}
+      />
 
       {formError ? (
         <p className="field__error" role="alert">

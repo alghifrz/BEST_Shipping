@@ -7,6 +7,7 @@ import { todayWIB } from "../api/dailyReport";
 import { pmsDeptLabel } from "../api/pms";
 import { fetchVesselPMSTracking } from "../api/pmsAdmin";
 import { fetchVessels } from "../api/vessels";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 import {
   formatPMSDate,
@@ -156,24 +157,27 @@ export function AdminPMSTrackingPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-dashboard-header">
-        <div>
-          <p>Pantau PMS</p>
-          <h1>Pelacakan matriks</h1>
-          <span>
-            Centang hijau = PMS dilakukan pada hari itu; kotak kuning = hari perlu dicek (harian setiap hari, mingguan
-            tiap jatuh tempo, per jam dari RH daily report — sel kuning sampai ada RH untuk mesin
-            terkait). Geser ke samping untuk
-            melihat tiap hari dalam rentang.
-          </span>
-          <p className="t-footnote">
-            <Link to="/admin/pms">Kembali ke Pantau PMS</Link>
-          </p>
-        </div>
-        {tracking.data ? (
-          <span className="badge badge--success t-footnote">{trackingDoneCount} pekerjaan tercatat di rentang</span>
-        ) : null}
-      </header>
+      <AdminPageHeader
+        eyebrow="Pantau PMS"
+        title="Pelacakan matriks"
+        description={
+          <>
+            <span>
+              Centang hijau = PMS dilakukan pada hari itu; kotak kuning = hari perlu dicek (harian setiap hari,
+              mingguan tiap jatuh tempo, per jam dari RH daily report — sel kuning sampai ada RH untuk mesin terkait).
+              Geser ke samping untuk melihat tiap hari dalam rentang.
+            </span>
+            <p className="t-footnote">
+              <Link to="/admin/pms">Kembali ke Pantau PMS</Link>
+            </p>
+          </>
+        }
+        actions={
+          tracking.data ? (
+            <span className="badge badge--success t-footnote">{trackingDoneCount} pekerjaan tercatat di rentang</span>
+          ) : null
+        }
+      />
 
       <section className="island admin-filters stack">
         <div className="admin-seg" role="group" aria-label="Tampilan departemen">

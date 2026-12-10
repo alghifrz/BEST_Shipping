@@ -15,6 +15,7 @@ import {
 import { fetchMe, logout } from "../api/auth";
 import { ApiError } from "../api/client";
 import { AdminEditDeleteButtons } from "../components/AdminItemActions";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 
 type Tab = "users" | "vessels";
@@ -308,14 +309,12 @@ export function AdminAccountsPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-dashboard-header">
-        <div>
-          <p>Kelola akses</p>
-          <h1>Akun &amp; kapal</h1>
-          <span>Buat dan ubah akun KKM atau admin, reset kata sandi, serta daftar kapal untuk penugasan.</span>
-        </div>
-        <div className="row row--wrap admin-legend">
-          {tab === "users" ? (
+      <AdminPageHeader
+        eyebrow="Kelola akses"
+        title="Akun & kapal"
+        description="Buat dan ubah akun KKM atau admin, reset kata sandi, serta daftar kapal untuk penugasan."
+        actions={
+          tab === "users" ? (
             <>
               <span className="badge badge--info">{userStats.kkm} KKM</span>
               <span className="badge">{userStats.active} aktif</span>
@@ -326,9 +325,9 @@ export function AdminAccountsPage() {
               <span className="badge badge--info">{vesselStats.active} kapal aktif</span>
               <span className="badge">{vesselStats.total} kapal</span>
             </>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
 
       {msg ? (
         <p className="daily-draft-hint" role="status">

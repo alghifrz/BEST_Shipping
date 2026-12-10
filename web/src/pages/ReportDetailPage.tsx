@@ -10,6 +10,7 @@ import {
   STATUS_LABELS,
   uploadDailyReportPhoto,
 } from "../api/dailyReport";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 import { AppChrome } from "../components/AppChrome";
 
@@ -91,6 +92,7 @@ export function ReportDetailPage() {
   }
 
   const report = detail.data;
+  const isAdmin = me.data.role === "admin";
 
   return (
     <Shell me={me.data} onLogout={onLogout}>
@@ -104,21 +106,40 @@ export function ReportDetailPage() {
       ) : null}
 
       {report ? (
-        <div className="daily-form report-detail">
-          <header className="daily-page-header">
-            <p>Laporan cek harian · {report.report_date}</p>
-            <h1>{report.vessel_name}</h1>
-            <p>
-              {report.check_time ? `Pemeriksaan pukul ${report.check_time}` : "Waktu pemeriksaan tidak dicatat"}
-              {report.barge_name ? ` · Tongkang ${report.barge_name}` : ""}
-            </p>
-            <div className="daily-page-header__meta">
-              <span className={opsBadgeClass(report.operational_status)}>
-                {OPS_LABELS[report.operational_status] ?? report.operational_status}
-              </span>
-              <span className="t-footnote t-secondary">oleh {report.inspector_name}</span>
-            </div>
-          </header>
+        <div className={`daily-form report-detail${isAdmin ? " report-detail--admin" : ""}`}>
+          {isAdmin ? (
+            <AdminPageHeader
+              eyebrow={`Laporan cek harian · ${report.report_date}`}
+              title={report.vessel_name}
+              description={
+                <>
+                  {report.check_time ? `Pemeriksaan pukul ${report.check_time}` : "Waktu pemeriksaan tidak dicatat"}
+                  {report.barge_name ? ` · Tongkang ${report.barge_name}` : ""}
+                  <span className="t-footnote t-secondary"> · oleh {report.inspector_name}</span>
+                </>
+              }
+              actions={
+                <span className={opsBadgeClass(report.operational_status)}>
+                  {OPS_LABELS[report.operational_status] ?? report.operational_status}
+                </span>
+              }
+            />
+          ) : (
+            <header className="daily-page-header">
+              <p>Laporan cek harian · {report.report_date}</p>
+              <h1>{report.vessel_name}</h1>
+              <p>
+                {report.check_time ? `Pemeriksaan pukul ${report.check_time}` : "Waktu pemeriksaan tidak dicatat"}
+                {report.barge_name ? ` · Tongkang ${report.barge_name}` : ""}
+              </p>
+              <div className="daily-page-header__meta">
+                <span className={opsBadgeClass(report.operational_status)}>
+                  {OPS_LABELS[report.operational_status] ?? report.operational_status}
+                </span>
+                <span className="t-footnote t-secondary">oleh {report.inspector_name}</span>
+              </div>
+            </header>
+          )}
 
           <section className="daily-form-card daily-form-section" aria-labelledby="report-machines">
             <div className="daily-section-heading">

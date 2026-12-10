@@ -19,27 +19,6 @@ const nav = [
   { to: "/admin/akun", label: "Akun & kapal", icon: IconUsers },
 ] as const;
 
-function adminPageSubtitle(pathname: string): string {
-  if (pathname === "/admin") return "Pantau laporan harian, PMS, dan status armada.";
-  if (pathname === "/admin/laporan" || pathname.startsWith("/admin/laporan/")) {
-    return "Telusuri dan tinjau laporan dari kapal.";
-  }
-  if (pathname === "/admin/form-harian") return "Atur item checklist laporan harian per kapal.";
-  if (pathname === "/admin/form-pms") return "Kelola master template PMS Engine dan Deck.";
-  if (pathname === "/admin/pms-kapal") return "Tentukan kategori dan slot PMS yang aktif tiap kapal.";
-  if (pathname === "/admin/pms") {
-    return "Pantau jatuh tempo PMS Engine dan Deck per kapal.";
-  }
-  if (pathname === "/admin/pms/pelacakan") {
-    return "Matriks pelacakan PMS per hari dalam rentang tanggal.";
-  }
-  if (pathname.startsWith("/admin/pms/")) {
-    return "Pantau jatuh tempo PMS Engine dan Deck per kapal.";
-  }
-  if (pathname === "/admin/akun") return "Kelola pengguna, kata sandi, dan daftar kapal.";
-  return "Panel kantor BEST Fleet Monitoring.";
-}
-
 function IconHome() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -153,8 +132,6 @@ export function AdminShell({ me, onLogout, children }: Props) {
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
 
-  const subtitle = adminPageSubtitle(loc.pathname);
-
   return (
     <div className={`admin-shell${sidebarOpen ? " admin-shell--nav-open" : ""}`}>
       <button
@@ -214,10 +191,8 @@ export function AdminShell({ me, onLogout, children }: Props) {
             </button>
 
             <div className="admin-welcome">
-              <h1 className="admin-welcome__title">
-                Selamat datang, {me.display_name}
-              </h1>
-              <p className="admin-welcome__sub">{subtitle}</p>
+              <p className="admin-welcome__kicker">Panel kantor</p>
+              <h1 className="admin-welcome__title">BEST Fleet Monitoring</h1>
             </div>
 
             <div className="admin-topnav__right">

@@ -12,6 +12,7 @@ import {
   todayWIB,
 } from "../api/dailyReport";
 import { fetchVessels } from "../api/vessels";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 
 function daysAgoWIB(n: number): string {
@@ -117,43 +118,41 @@ export function AdminReportsPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-hero row row--between row--wrap">
-        <div className="stack stack--sm">
-          <h1 className="t-title-1">Laporan harian</h1>
-          <p className="t-subhead t-secondary">
-            {reports.data?.items.length ?? 0} hasil
-            {activeFilters.length ? ` · filter: ${activeFilters.join(", ")}` : ""}
-          </p>
-        </div>
-        <div className="row row--wrap">
-          <a
-            className="btn btn--plain"
-            href={adminReportsExportURL({
-              from,
-              to,
-              vessel_id: vesselId || undefined,
-              operational_status: ops || undefined,
-            })}
-          >
-            Export CSV
-          </a>
-        {missingCount > 0 ? (
-          <button
-            type="button"
-            className="btn btn--tinted"
-            onClick={() => {
-              applyPreset("today");
-              setVesselId("");
-              setOps("");
-            }}
-          >
-            {missingCount} kapal belum lapor hari ini
-          </button>
-        ) : (
-          <span className="badge badge--success">Semua kapal sudah lapor hari ini</span>
-        )}
-        </div>
-      </header>
+      <AdminPageHeader
+        eyebrow="Monitoring"
+        title="Laporan harian"
+        description={`${reports.data?.items.length ?? 0} hasil${activeFilters.length ? ` · filter: ${activeFilters.join(", ")}` : ""}`}
+        actions={
+          <>
+            <a
+              className="btn btn--plain"
+              href={adminReportsExportURL({
+                from,
+                to,
+                vessel_id: vesselId || undefined,
+                operational_status: ops || undefined,
+              })}
+            >
+              Export CSV
+            </a>
+            {missingCount > 0 ? (
+              <button
+                type="button"
+                className="btn btn--tinted"
+                onClick={() => {
+                  applyPreset("today");
+                  setVesselId("");
+                  setOps("");
+                }}
+              >
+                {missingCount} kapal belum lapor hari ini
+              </button>
+            ) : (
+              <span className="badge badge--success">Semua kapal sudah lapor hari ini</span>
+            )}
+          </>
+        }
+      />
 
       <section className="island admin-filters stack">
         <div className="admin-seg" role="group" aria-label="Rentang cepat">

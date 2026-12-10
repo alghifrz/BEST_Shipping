@@ -15,6 +15,7 @@ import {
 } from "../api/vesselRh";
 import { fetchVessels } from "../api/vessels";
 import { AdminItemActionButtons } from "../components/AdminItemActions";
+import { AdminPageHeader } from "../components/AdminPageHeader";
 import { AdminShell } from "../components/AdminShell";
 
 type DraftItem = VesselChecklistItem & { key: string };
@@ -301,22 +302,20 @@ export function AdminDailyChecklistPage() {
 
   return (
     <AdminShell me={me.data} onLogout={onLogout}>
-      <header className="admin-dashboard-header">
-        <div>
-          <p>Kelola form</p>
-          <h1>Form harian</h1>
-          <span>
-            Atur checklist harian dan slot running hours per kapal. Hanya baris aktif yang muncul di form KKM.
-          </span>
-        </div>
-        {ready && draft.length > 0 ? (
-          <div className="row row--wrap admin-legend">
-            <span className="badge badge--info">{activeCount} checklist aktif</span>
-            <span className="badge">{draft.length} item checklist</span>
-            <span className="badge badge--info">{rhActiveCount} RH aktif</span>
-          </div>
-        ) : null}
-      </header>
+      <AdminPageHeader
+        eyebrow="Kelola form"
+        title="Form harian"
+        description="Atur checklist harian dan slot running hours per kapal. Hanya baris aktif yang muncul di form KKM."
+        actions={
+          ready && draft.length > 0 ? (
+            <>
+              <span className="badge badge--info">{activeCount} checklist aktif</span>
+              <span className="badge">{draft.length} item checklist</span>
+              <span className="badge badge--info">{rhActiveCount} RH aktif</span>
+            </>
+          ) : null
+        }
+      />
 
       {formError ? (
         <p className="field__error" role="alert">

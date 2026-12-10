@@ -82,20 +82,20 @@ function kkmCrumbs(pathname: string): Crumb[] {
 
 function adminCrumbs(pathname: string): Crumb[] {
   const home: Crumb = { label: "Ringkasan", to: "/admin" };
-  if (pathname === "/admin") return [];
+  if (pathname === "/admin") return [{ label: "Ringkasan" }];
   if (pathname === "/admin/laporan") return [home, { label: "Laporan" }];
   if (pathname.startsWith("/admin/laporan/")) {
-    return [home, { label: "Laporan", to: "/admin/laporan" }, { label: "Detail" }];
+    return [home, { label: "Laporan", to: "/admin/laporan" }, { label: "Detail laporan" }];
   }
   if (pathname === "/admin/form-harian") return [home, { label: "Form harian" }];
   if (pathname === "/admin/form-pms") return [home, { label: "Form PMS" }];
-  if (pathname === "/admin/pms-kapal") return [home, { label: "PMS per kapal" }];
+  if (pathname === "/admin/pms-kapal") return [home, { label: "PMS kapal" }];
   if (pathname === "/admin/pms") return [home, { label: "Pantau PMS" }];
   if (pathname === "/admin/pms/pelacakan") {
-    return [home, { label: "Pantau PMS", to: "/admin/pms" }, { label: "Pelacakan" }];
+    return [home, { label: "Pantau PMS", to: "/admin/pms" }, { label: "Pelacakan matriks" }];
   }
   if (pathname.startsWith("/admin/pms/")) {
-    return [home, { label: "Pantau PMS", to: "/admin/pms" }, { label: "Arsip checklist" }];
+    return [home, { label: "Pantau PMS", to: "/admin/pms" }, { label: "Checklist PMS" }];
   }
   if (pathname === "/admin/akun") return [home, { label: "Akun & kapal" }];
   return [home, { label: "Halaman" }];
