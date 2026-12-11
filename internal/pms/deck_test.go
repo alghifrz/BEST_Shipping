@@ -122,6 +122,90 @@ func TestImportDeckAndCompleteTask(t *testing.T) {
 	}
 }
 
+func TestSaveCategoryChecklistRecordsSubmitDayWhenAlreadyChecked(t *testing.T) {
+	conn := openTestDB(t)
+	ctx := context.Background()
+	authSvc := auth.NewService(conn, time.Hour)
+	masterSvc := master.NewService(conn)
+	svc := pms.NewService(conn)
+	username := "test.deck.resubmit"
+	vesselName := "TEST DECK RESUBMIT"
+
+	_, _ = conn.ExecContext(ctx, `DELETE FROM audit_log WHERE actor_label = $1`, username)
+	_, _ = conn.ExecContext(ctx, `DELETE FROM pms_executions WHERE done_by_user_id IN (SELECT id FROM users WHERE username = $1)`, username)
+	_, _ = conn.ExecContext(ctx, `DELETE FROM user_vessels WHERE user_id IN (SELECT id FROM users WHERE username = $1)`, username)
+	_, _ = conn.ExecContext(ctx, `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE username = $1)`, username)
+	_, _ = conn.ExecContext(ctx, `DELETE FROM users WHERE username = $1`, username)
+	_, _ = conn.ExecContext(ctx, `DELETE FROM vessel_equipment WHERE vessel_id IN (SELECT id FROM vessels WHERE name = $1)`, vesselName)
+	_, _ = conn.ExecContext(ctx, `DELETE FROM vessels WHERE name = $1`, vesselName)
+
+	vessel, err := masterSvc.UpsertVessel(ctx, vesselName, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := authSvc.EnsureUser(ctx, username, "secret123", "Deck Tester", auth.RoleKKM, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := masterSvc.AssignUserVessel(ctx, user.ID, vessel.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ImportDeckTemplates(ctx, dummyDeckRows()); err != nil {
+		t.Fatal(err)
+	}
+
+	actor := auth.Principal{
+		UserID: user.ID, Username: username, DisplayName: "Deck Tester",
+		Role: auth.RoleKKM, VesselIDs: []string{vessel.ID},
+	}
+	overview, err := svc.DeckOverview(ctx, actor, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := overview.Categories[0]
+	task := cat.Tasks[0]
+	items := make([]pms.CategoryTaskInput, len(cat.Tasks))
+	for i, ct := range cat.Tasks {
+		items[i] = pms.CategoryTaskInput{TaskTemplateID: ct.ID, Checked: ct.ID == task.ID}
+	}
+	if err := svc.SaveCategoryChecklist(ctx, actor, cat.ID, pms.DeptDeck, pms.SaveCategoryInput{Items: items}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = conn.ExecContext(ctx, `
+		UPDATE pms_executions
+		SET done_on = '2020-01-01'
+		WHERE vessel_equipment_id = $1 AND task_template_id = $2 AND voided_at IS NULL`,
+		cat.ID, task.ID,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range items {
+		items[i].Checked = items[i].TaskTemplateID == task.ID
+	}
+	if err := svc.SaveCategoryChecklist(ctx, actor, cat.ID, pms.DeptDeck, pms.SaveCategoryInput{Items: items}); err != nil {
+		t.Fatal(err)
+	}
+	wibLoc, locErr := time.LoadLocation("Asia/Jakarta")
+	if locErr != nil {
+		t.Fatal(locErr)
+	}
+	today := time.Now().In(wibLoc).Format("2006-01-02")
+	var doneOn string
+	err = conn.QueryRowContext(ctx, `
+		SELECT done_on::text
+		FROM pms_executions
+		WHERE vessel_equipment_id = $1 AND task_template_id = $2 AND voided_at IS NULL
+		ORDER BY done_on DESC
+		LIMIT 1`, cat.ID, task.ID).Scan(&doneOn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doneOn != today {
+		t.Fatalf("latest done_on = %q want today %q", doneOn, today)
+	}
+}
+
 func dummyDeckRows() []pms.DeckImportRow {
 	rows := make([]pms.DeckImportRow, 0, 84)
 	sourceNo := 0

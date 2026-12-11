@@ -102,24 +102,26 @@ func lastRHAtExecution(h *taskExecHistory, lastDone *time.Time) *float64 {
 	return nil
 }
 
-func calendarCheckDue(day, rangeStart time.Time, lastDone *time.Time, kind string, intervalValue *int, loc *time.Location) bool {
-	switch kind {
-	case due.KindDaily:
+func trackingStatusNeedsCheck(status string) bool {
+	switch status {
+	case due.StatusSelesai:
+		return false
+	default:
 		return true
-	case due.KindWeekly, due.KindWeeks, due.KindMonthly, due.KindMonths:
-		var anchor time.Time
-		if lastDone != nil {
-			anchor = *lastDone
-		} else {
-			anchor = rangeStart.AddDate(0, 0, -1)
-		}
-		next := due.NextCalendarDueOn(anchor, kind, intervalValue, loc)
-		if next == nil {
-			return false
-		}
-		d := dateOnly(day, loc)
-		nd := dateOnly(*next, loc)
-		return !d.Before(nd)
+	}
+}
+
+func calendarCheckDue(day time.Time, lastDone *time.Time, kind string, intervalValue *int, loc *time.Location) bool {
+	switch kind {
+	case due.KindDaily, due.KindWeekly, due.KindWeeks, due.KindMonthly, due.KindMonths:
+		st := due.Evaluate(due.Input{
+			IntervalKind:  kind,
+			IntervalValue: intervalValue,
+			Now:           day,
+			Location:      loc,
+			LastDoneOn:    lastDone,
+		})
+		return trackingStatusNeedsCheck(st)
 	default:
 		return false
 	}
@@ -173,7 +175,6 @@ func dateOnly(t time.Time, loc *time.Location) time.Time {
 
 func buildDayCells(
 	days []time.Time,
-	rangeStart time.Time,
 	h *taskExecHistory,
 	intervalKind string,
 	intervalValue *int,
@@ -186,7 +187,6 @@ func buildDayCells(
 		h = &taskExecHistory{rh: map[string]float64{}}
 	}
 	loc := wib()
-	rangeStart = dateOnly(rangeStart, loc)
 	cells := make([]PMSTrackingDayCell, 0, len(days))
 	for _, day := range days {
 		done := false
@@ -206,7 +206,7 @@ func buildDayCells(
 				cell.Due = hoursCheckDue(day, h, h.dates, intervalValue, rhSnapshots, columnDays, equipmentTypeCode, equipmentPosition, loc)
 			default:
 				lastDone := lastExecutionStrictlyBefore(h.dates, day)
-				cell.Due = calendarCheckDue(day, rangeStart, lastDone, intervalKind, intervalValue, loc)
+				cell.Due = calendarCheckDue(day, lastDone, intervalKind, intervalValue, loc)
 			}
 		}
 		cells = append(cells, cell)

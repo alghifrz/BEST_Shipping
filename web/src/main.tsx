@@ -6,6 +6,7 @@ import { App } from "./App";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/components.css";
+import "./styles/admin-pms-matrix.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

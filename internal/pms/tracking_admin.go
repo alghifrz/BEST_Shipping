@@ -141,7 +141,7 @@ func (s *Service) VesselPMSTrackingAdmin(
 		key := taskExecKey(vesselEquipmentID, task.ID)
 		h := execByTask[key]
 		cells := buildDayCells(
-			dayList, from, h, task.IntervalKind, task.IntervalValue,
+			dayList, h, task.IntervalKind, task.IntervalValue,
 			rhSnapshots, columnDays, equipmentTypeCode, equipmentPosition,
 		)
 		doneInRange := false

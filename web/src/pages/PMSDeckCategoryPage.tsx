@@ -6,6 +6,7 @@ import { ApiError } from "../api/client";
 import { fetchDeckOverview, saveDeckCategory } from "../api/pms";
 import type { EngineTask } from "../api/pms";
 import { AppChrome } from "../components/AppChrome";
+import { PMSCategorySaveDialogs } from "../components/pms/PMSCategorySaveDialogs";
 import { dueLabel, dueTone, intervalLabel, isTaskChecked } from "../lib/pms";
 
 const INTERVAL_ORDER = ["DAILY", "WEEKLY", "WEEKS", "MONTHLY", "MONTHS"] as const;
@@ -22,6 +23,8 @@ export function PMSDeckCategoryPage() {
   });
   const category = overview.data?.categories.find((item) => item.id === categoryID);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [draftChecks, setDraftChecks] = useState<Record<string, boolean>>({});
   const [savedChecks, setSavedChecks] = useState<Record<string, boolean>>({});
 
@@ -69,9 +72,11 @@ export function PMSDeckCategoryPage() {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(["pms", "deck"], data);
-      setFeedback("Pemeriksaan berhasil dicatat.");
+      setFeedback(null);
+      setSaveSuccess("Checklist PMS berhasil dicatat.");
     },
     onError: (error) => {
+      setSaveSuccess(null);
       setFeedback(error instanceof ApiError ? error.message : "Pemeriksaan belum dapat disimpan.");
     },
   });
@@ -79,6 +84,10 @@ export function PMSDeckCategoryPage() {
   const dirty = category?.tasks.some(
     (task) => (draftChecks[task.id] ?? false) !== (savedChecks[task.id] ?? false),
   ) ?? false;
+
+  const checkedCount =
+    category?.tasks.filter((task) => draftChecks[task.id] ?? isTaskChecked(task)).length ?? 0;
+  const totalCount = category?.tasks.length ?? 0;
 
   async function onLogout() {
     await logout();
@@ -182,14 +191,33 @@ export function PMSDeckCategoryPage() {
           </section>
         ))}
       </div>
+
+      {category ? (
+        <PMSCategorySaveDialogs
+          contextLabel={category.label}
+          checkedCount={checkedCount}
+          totalCount={totalCount}
+          confirmOpen={confirmSaveOpen}
+          successMessage={saveSuccess}
+          pending={mutation.isPending}
+          onRequestCloseConfirm={() => setConfirmSaveOpen(false)}
+          onConfirmSave={() => mutation.mutate()}
+          onCloseSuccess={() => setSaveSuccess(null)}
+        />
+      ) : null}
+
       <div className="cta-dock">
         <button
           type="button"
           className="btn btn--block"
           disabled={!dirty || mutation.isPending}
-          onClick={() => mutation.mutate()}
+          onClick={() => {
+            setFeedback(null);
+            setSaveSuccess(null);
+            setConfirmSaveOpen(true);
+          }}
         >
-          {mutation.isPending ? "Menyimpan…" : "Simpan checklist"}
+          {mutation.isPending ? "Mengirim…" : "Kirim checklist"}
         </button>
       </div>
     </AppChrome>

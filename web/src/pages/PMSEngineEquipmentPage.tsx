@@ -9,6 +9,7 @@ import {
 } from "../api/pms";
 import type { EngineTask } from "../api/pms";
 import { AppChrome } from "../components/AppChrome";
+import { PMSCategorySaveDialogs } from "../components/pms/PMSCategorySaveDialogs";
 import { dueLabel, dueTone, intervalLabel, isTaskChecked } from "../lib/pms";
 
 const INTERVAL_ORDER = ["DAILY", "WEEKLY", "WEEKS", "MONTHLY", "MONTHS", "HOURS"] as const;
@@ -25,6 +26,8 @@ export function PMSEngineEquipmentPage() {
   });
   const equipment = overview.data?.equipment.find((item) => item.id === equipmentID);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [draftChecks, setDraftChecks] = useState<Record<string, boolean>>({});
   const [savedChecks, setSavedChecks] = useState<Record<string, boolean>>({});
 
@@ -72,10 +75,12 @@ export function PMSEngineEquipmentPage() {
     },
     onSuccess: async (data) => {
       queryClient.setQueryData(["pms", "engine"], data);
-      setFeedback("Pemeriksaan berhasil dicatat.");
+      setFeedback(null);
+      setSaveSuccess("Checklist PMS berhasil dicatat.");
       await queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
     onError: (error) => {
+      setSaveSuccess(null);
       setFeedback(error instanceof ApiError ? error.message : "Pemeriksaan belum dapat disimpan.");
     },
   });
@@ -83,6 +88,10 @@ export function PMSEngineEquipmentPage() {
   const dirty = equipment?.tasks.some(
     (task) => (draftChecks[task.id] ?? false) !== (savedChecks[task.id] ?? false),
   ) ?? false;
+
+  const checkedCount =
+    equipment?.tasks.filter((task) => draftChecks[task.id] ?? isTaskChecked(task)).length ?? 0;
+  const totalCount = equipment?.tasks.length ?? 0;
 
   async function onLogout() {
     await logout();
@@ -196,14 +205,33 @@ export function PMSEngineEquipmentPage() {
           </section>
         ))}
       </div>
+
+      {equipment ? (
+        <PMSCategorySaveDialogs
+          contextLabel={equipment.label}
+          checkedCount={checkedCount}
+          totalCount={totalCount}
+          confirmOpen={confirmSaveOpen}
+          successMessage={saveSuccess}
+          pending={mutation.isPending}
+          onRequestCloseConfirm={() => setConfirmSaveOpen(false)}
+          onConfirmSave={() => mutation.mutate()}
+          onCloseSuccess={() => setSaveSuccess(null)}
+        />
+      ) : null}
+
       <div className="cta-dock">
         <button
           type="button"
           className="btn btn--block"
           disabled={!dirty || mutation.isPending}
-          onClick={() => mutation.mutate()}
+          onClick={() => {
+            setFeedback(null);
+            setSaveSuccess(null);
+            setConfirmSaveOpen(true);
+          }}
         >
-          {mutation.isPending ? "Menyimpan…" : "Simpan checklist"}
+          {mutation.isPending ? "Mengirim…" : "Kirim checklist"}
         </button>
       </div>
     </AppChrome>

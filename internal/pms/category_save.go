@@ -103,15 +103,25 @@ func (s *Service) SaveCategoryChecklist(
 
 		for taskID, shouldBeChecked := range requested {
 			template := expected[taskID]
-			task, err := s.taskDTO(ctx, q, equipment, template, currentRH)
-			if err != nil {
-				return err
-			}
-			isChecked := task.LastDoneOn != nil && task.Status == due.StatusSelesai
-			if shouldBeChecked == isChecked {
-				continue
-			}
 			if shouldBeChecked {
+				latest, latestErr := q.GetLatestActiveExecution(ctx, GetLatestActiveExecutionParams{
+					VesselEquipmentID: equipment.ID,
+					TaskTemplateID:    template.ID,
+				})
+				if latestErr == nil && sameCalendarDay(latest.DoneOn, doneOn) {
+					continue
+				}
+				if latestErr != nil && !errors.Is(latestErr, sql.ErrNoRows) {
+					return latestErr
+				}
+				task, err := s.taskDTO(ctx, q, equipment, template, currentRH)
+				if err != nil {
+					return err
+				}
+				// Still within interval (mingguan/bulanan): keep last done_on, do not stamp again.
+				if task.Status == due.StatusSelesai {
+					continue
+				}
 				var rh sql.NullString
 				if template.IntervalKind == due.KindHours {
 					if currentRH == nil {
@@ -151,6 +161,10 @@ func (s *Service) SaveCategoryChecklist(
 				continue
 			}
 
+			task, err := s.taskDTO(ctx, q, equipment, template, currentRH)
+			if err != nil {
+				return err
+			}
 			if task.LastExecutionID == nil {
 				continue
 			}

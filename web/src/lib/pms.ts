@@ -200,6 +200,26 @@ export function formatPMSTrackingDayHeader(iso: string): string {
   return `${Number(m[3])}/${Number(m[2])}`;
 }
 
+const TRACKING_WEEKDAY = new Intl.DateTimeFormat("id-ID", {
+  weekday: "short",
+  timeZone: "Asia/Jakarta",
+});
+
+/** Nama hari singkat (Sen, Sel, …) untuk header matriks pelacakan. */
+export function formatPMSTrackingWeekdayShort(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return "";
+  const d = new Date(`${iso}T12:00:00+07:00`);
+  return TRACKING_WEEKDAY.format(d).replace(/\./g, "");
+}
+
+/** Angka tanggal saja untuk header matriks (baris kedua di bawah nama hari). */
+export function formatPMSTrackingDayNumber(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  return String(Number(m[3]));
+}
+
 export function formatPMSDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("id-ID", {

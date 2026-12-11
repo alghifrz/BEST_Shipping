@@ -26,7 +26,7 @@ func TestBuildDayCellsDoneOverridesDue(t *testing.T) {
 		dates: []time.Time{day},
 		rh:    map[string]float64{},
 	}
-	cells := buildDayCells([]time.Time{day}, day, h, "WEEKLY", nil, nil, nil, "", nil)
+	cells := buildDayCells([]time.Time{day}, h, "WEEKLY", nil, nil, nil, "", nil)
 	if len(cells) != 1 {
 		t.Fatalf("expected 1 cell, got %d", len(cells))
 	}
@@ -40,7 +40,7 @@ func TestBuildDayCellsDailyMarksAllDue(t *testing.T) {
 	d1 := time.Date(2026, 3, 1, 0, 0, 0, 0, loc)
 	d2 := time.Date(2026, 3, 2, 0, 0, 0, 0, loc)
 	h := &taskExecHistory{dates: nil, rh: map[string]float64{}}
-	cells := buildDayCells([]time.Time{d1, d2}, d1, h, "DAILY", nil, nil, nil, "", nil)
+	cells := buildDayCells([]time.Time{d1, d2}, h, "DAILY", nil, nil, nil, "", nil)
 	if len(cells) != 2 || !cells[0].Due || !cells[1].Due {
 		t.Fatalf("daily empty cells should be due: %+v", cells)
 	}
@@ -60,9 +60,30 @@ func TestRhPickerGearBoxUsesMainEngineRH(t *testing.T) {
 	}
 }
 
+func TestBuildDayCellsWeeklyNeverDoneMarksEveryDayDue(t *testing.T) {
+	loc := wib()
+	d1 := time.Date(2026, 3, 11, 0, 0, 0, 0, loc)
+	d2 := time.Date(2026, 3, 12, 0, 0, 0, 0, loc)
+	h := &taskExecHistory{dates: nil, rh: map[string]float64{}}
+	cells := buildDayCells([]time.Time{d1, d2}, h, "WEEKLY", nil, nil, nil, "", nil)
+	if len(cells) != 2 || !cells[0].Due || !cells[1].Due {
+		t.Fatalf("weekly with no history should be due each day: %+v", cells)
+	}
+}
+
+func TestBuildDayCellsWeeklyDoneWithinIntervalNotDue(t *testing.T) {
+	loc := wib()
+	lastDone := time.Date(2026, 3, 11, 0, 0, 0, 0, loc)
+	dayAfter := time.Date(2026, 3, 12, 0, 0, 0, 0, loc)
+	h := &taskExecHistory{dates: []time.Time{lastDone}, rh: map[string]float64{}}
+	cells := buildDayCells([]time.Time{dayAfter}, h, "WEEKLY", nil, nil, nil, "", nil)
+	if len(cells) != 1 || cells[0].Due || cells[0].Done {
+		t.Fatalf("day after weekly completion should be SELESAI (not due): %+v", cells[0])
+	}
+}
+
 func TestBuildDayCellsWeeklyDueAndOverdue(t *testing.T) {
 	loc := wib()
-	rangeStart := time.Date(2026, 3, 1, 0, 0, 0, 0, loc)
 	lastDone := time.Date(2026, 3, 1, 0, 0, 0, 0, loc)
 	dueDay := time.Date(2026, 3, 8, 0, 0, 0, 0, loc)
 	overdue := time.Date(2026, 3, 10, 0, 0, 0, 0, loc)
@@ -70,7 +91,7 @@ func TestBuildDayCellsWeeklyDueAndOverdue(t *testing.T) {
 		dates: []time.Time{lastDone},
 		rh:    map[string]float64{},
 	}
-	cells := buildDayCells([]time.Time{dueDay, overdue}, rangeStart, h, "WEEKLY", nil, nil, nil, "", nil)
+	cells := buildDayCells([]time.Time{dueDay, overdue}, h, "WEEKLY", nil, nil, nil, "", nil)
 	if len(cells) != 2 {
 		t.Fatalf("expected 2 cells, got %d", len(cells))
 	}
