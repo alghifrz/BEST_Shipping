@@ -165,14 +165,6 @@ func hoursCheckDue(
 	}
 }
 
-func dateOnly(t time.Time, loc *time.Location) time.Time {
-	if loc == nil {
-		loc = wib()
-	}
-	t = t.In(loc)
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
-}
-
 func buildDayCells(
 	days []time.Time,
 	h *taskExecHistory,
